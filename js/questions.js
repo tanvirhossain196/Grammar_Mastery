@@ -1,0 +1,333 @@
+/* Question generators, grading + feedback, exam assembly */
+(function(G){
+'use strict';
+const E=G.TM_ENGINE,D=G.TM_DATA,V=E.V,T=E.T,F=E.FORMULA;
+const {rnd,pick,shuffle,uniq,cap}=E;
+const PV=['I','you','we','they','he','she'];
+const PERSON={i:'প্রথম পুরুষ একবচন (I)',sg:'তৃতীয় পুরুষ একবচন (He/She/It বা একবচন Noun)',pl:'বহুবচন বা You/We/They'};
+const FORM_BN={'V1':'Verb-এর মূল রূপ (V1)','V1+s/es':'V1 + s/es (He/She/It-এর সঙ্গে)','V2':'Verb-এর দ্বিতীয় রূপ (V2, Past form)','V3':'Verb-এর তৃতীয় রূপ (V3, Past Participle)','V-ing':'Verb + ing (Present Participle)'};
+const POL_BN={a:'ইতিবাচক (Affirmative)',n:'নেতিবাচক (Negative)',q:'প্রশ্নবোধক (Interrogative)',nq:'নেতিবাচক-প্রশ্নবোধক'};
+const strip=w=>w.replace(/[.?!,]/g,'');
+const PROPER=new Set(['Dhaka','Rahim','Karim','Sylhet','Khulna','Gazipur',"Cox's",'Bazar','Friday','Fridays','Sunday','Sundays','December','January','June','July','SSC','TV','Eid','Mecca','Bangladesh','English','Facebook','SSC']);
+const cardsOf=text=>text.replace(/[.?!]$/,'').split(' ').map((w,i)=>i===0&&w!=='I'&&!PROPER.has(w)?w.toLowerCase():w);
+function canVary(ex){return !ex.bn||false;}
+function subjFor(ex,vary){
+  if(vary&&['I','we','you','they','he','she'].includes(ex.s)&&ex.v!=='rain'&&!/\b(my|our|his|her|your|their)\b/i.test(ex.o+' '+ex.tail)&&!/^(I|we)$/.test(ex.s+'')===false||vary&&['I','we','you','they','he','she'].includes(ex.s)&&ex.v!=='rain'&&!/\b(my|our|his|her|your|their)\b/i.test(ex.o+' '+ex.tail))return pick(PV);
+  return ex.s;
+}
+function exOf(t,needBn){let l=D.EX[t];if(needBn)l=l.filter(e=>e.bn);return pick(l);}
+function build(t,ex,pol,s,opts){return E.make(t,pol||'a',s||ex.s,ex.v,ex.o,ex.tail,opts);}
+function sameEx(res){return res.verb+'|'+res.obj+'|'+res.tail;}
+
+/* ---------- corruption ---------- */
+function otherAux(a,cls){
+  const sets={be:['am','is','are'],bePast:['was','were'],have:['have','has'],do:['do','does']};
+  for(const k in sets)if(sets[k].includes(a)){const c=sets[k].filter(x=>x!==a);return {pool:c,kind:k};}
+  return null;
+}
+function wrongMainForms(res){
+  const v=V[res.verb],t=res.t,pol=res.pol,c=res.cls;let c1=[];
+  if([1,3,5,7,9,11].includes(t))c1=[v.v1,v.v2,v.v3,v.s];
+  else if([2,6,10].includes(t))c1=[v.v1,v.v2,v.ing,v.s];
+  else if(t===0)c1=pol==='a'?(c==='sg'?[v.v1,v.ing,v.v2]:[v.s,v.ing,v.v3]):[v.s,v.v2,v.ing,v.v3];
+  else if(t===4)c1=pol==='a'?[v.v1,v.v3,v.ing]:[v.v2,v.v3,v.ing,v.s];
+  else if(t===8)c1=[v.s,v.v2,v.ing,v.v3];
+  return uniq(c1).filter(x=>x!==res.main);
+}
+function corrupt(res){
+  const words=res.text.split(' ');const lower=words.map(w=>strip(w).toLowerCase());const out=[];
+  const rep=(i,newW)=>{const w=words.slice();let nw=newW;const pm=w[i].match(/[.?!]$/);if(i===0)nw=cap(nw);w[i]=nw+(pm?pm[0]:'');if(i!==0&&w[i]===w[i].toUpperCase()&&false)return;return w.join(' ');};
+  const del=i=>{const w=words.slice();w.splice(i,1);if(w[0]&&i===0)w[0]=cap(w[0]);return w.join(' ');};
+  // agreement on first aux
+  if(res.aux.length){const a=res.aux[0];const ai=lower.indexOf(a);
+    const oa=otherAux(a);
+    if(oa&&ai>=0)oa.pool.forEach(x=>{const txt=rep(ai,x);if(txt)out.push({text:txt,kind:'agree',idx:ai,wrong:x,right:a});});
+    // missing aux
+    if(ai>=0&&res.pol==='a'&&res.aux.length>=1&&![8,9,10,11].includes(res.t)){out.push({text:del(ai),kind:'missaux',idx:ai,wrong:'—',right:a});}
+    if(res.aux.includes('been')){const bi=lower.indexOf('been');if(bi>=0)out.push({text:del(bi),kind:'missaux',idx:bi-1,wrong:'—',right:'been'});}
+  } else if(res.t===0&&res.pol==='a'){ // SP affirmative: toggle s
+    const v=V[res.verb];const mi=lower.indexOf(res.main.toLowerCase());
+    if(mi>=0){const w=res.cls==='sg'?v.v1:v.s;const txt=rep(mi,w);if(txt&&w!==res.main)out.push({text:txt,kind:'agree',idx:mi,wrong:w,right:res.main});}
+  }
+  // verb form
+  const mi=lower.indexOf(res.main.toLowerCase(),1);
+  if(mi>=0)wrongMainForms(res).forEach(x=>{const txt=rep(mi,x);if(txt)out.push({text:txt,kind:'verbform',idx:mi,wrong:x,right:res.main});});
+  return out.filter(o=>o.text!==res.text);
+}
+function distractSentences(res,n){
+  const cs=shuffle(corrupt(res));const kinds=[];const out=[];
+  ['agree','verbform','missaux'].forEach(k=>{const c=cs.find(x=>x.kind===k);if(c&&!out.includes(c.text)){out.push(c.text);}});
+  cs.forEach(c=>{if(out.length<n&&!out.includes(c.text))out.push(c.text);});
+  // adjacent tense fillers
+  const adj=shuffle([0,1,2,3,4,5,6,7,8,9,10,11].filter(x=>x!==res.t&&T[x].grp===T[res.t].grp||x===(res.t+4)%12));
+  for(const a of adj){if(out.length>=n)break;try{const r=E.make(a,res.pol,res.subjRaw,res.verb,res.obj,res.tail);if(r.text!==res.text&&!out.includes(r.text))out.push(r.text);}catch(e){}}
+  return out.slice(0,n);
+}
+function acceptedFor(res){
+  const base=[res.text];
+  if(res.pol==='n'||res.pol==='nq'){E.contractVariants(res.text).forEach(x=>base.push(x));}
+  if(res.pol==='n'){const r=E.make(res.t,'n',res.subjRaw,res.verb,res.obj,res.tail,{contract:true});base.push(r.text);}
+  if([8,9,10,11].includes(res.t)&&(res.cls==='i'||/^we$/i.test(res.subjRaw))){const r=E.make(res.t,res.pol,res.subjRaw,res.verb,res.obj,res.tail,{shall:true});base.push(r.text);if(res.pol==='n')E.contractVariants(r.text).forEach(x=>base.push(x));}
+  // fronted time phrase
+  const tl=res.tail;if(tl&&/^(by|at|in|on|when|while|before|after|every|yesterday|last|tomorrow|next|this|these|since|for|all|ten|two|one|then|tonight|early|soon)\b/i.test(tl)&&(res.pol==='a'||res.pol==='n')){
+    const body=res.text.replace(/[.?!]$/,'');const end=body.toLowerCase().lastIndexOf(' '+tl.toLowerCase());
+    if(end>0){const core=body.slice(0,end);const front=cap(tl)+', '+(core.startsWith('I ')?core:core[0].toLowerCase()+core.slice(1))+'.';base.push(front);}}
+  return uniq(base);
+}
+const CAT_OF_KIND={agree:'agree',verbform:'verbform',missaux:'missaux'};
+
+/* ---------- explanations ---------- */
+function auxChangeNote(res){
+  const t=res.t,c=res.cls;
+  if([8,9,10,11,6,7,4].includes(t)&&!(t===5))return null;
+  return null;
+}
+function whyText(res){ // Bangla explanation why sentence is correct
+  const t=res.t,c=res.cls,S=res.subject;const parts=[];
+  const firstAux=res.aux[0];
+  if(res.pol==='a'&&!res.aux.length&&t===0)parts.push(`Subject “${S}” হলো ${PERSON[c]}। Simple Present-এ ${c==='sg'?'He/She/It বা একবচন Subject থাকলে V1-এর সঙ্গে s/es যোগ হয়':'I/You/We/They বা বহুবচন Subject থাকলে V1 অপরিবর্তিত থাকে'}, তাই “${res.main}” বসেছে।`);
+  else if(res.pol==='a'&&!res.aux.length&&t===4)parts.push(`কাজটি অতীতে শেষ হয়ে গেছে, তাই Verb-এর দ্বিতীয় রূপ (V2) “${res.main}” বসেছে।`);
+  else if(firstAux){
+    if(['am','is','are'].includes(firstAux))parts.push(`Subject “${S}” হলো ${PERSON[c]}, তাই এখানে “${firstAux}” ব্যবহার হয়েছে (I → am, He/She/It → is, You/We/They → are)।`);
+    else if(['was','were'].includes(firstAux))parts.push(`Subject “${S}” হলো ${PERSON[c]}, তাই Past-এ “${firstAux}” বসেছে (I/He/She/It → was, You/We/They → were)।`);
+    else if(['have','has'].includes(firstAux))parts.push(`Subject “${S}” হলো ${PERSON[c]}, তাই “${firstAux}” ব্যবহার হয়েছে (He/She/It → has, বাকিরা → have)।`);
+    else if(['do','does'].includes(firstAux))parts.push(`Negative/Question-এ Simple Present-এর জন্য do/does লাগে; “${S}” ${PERSON[c]}, তাই “${firstAux}” এবং তারপর Verb-এর মূল রূপ (V1)।`);
+    else if(firstAux==='did')parts.push('Negative/Question-এ Simple Past-এর জন্য did লাগে; did-এর পরে Verb আবার V1 হয়ে যায়।');
+    else if(firstAux==='had')parts.push('Past Perfect-এ Subject যা-ই হোক, helping verb সবসময় “had”।');
+    else parts.push(`Future বোঝাতে “${firstAux}” বসে; will/shall-এর রূপ Subject অনুযায়ী বদলায় না।`);
+  }
+  if(res.verbForm&&(res.aux.length||res.pol!=='a'||t===0||t===4))parts.push(`Main verb “${res.main}” হলো ${FORM_BN[res.verbForm]||res.verbForm}।`);
+  parts.push(`সূত্র (${POL_BN[res.pol]}): ${res.formula}`);
+  return parts.join(' ');
+}
+function rememberPair(res){
+  try{const other=['I','you','we','they','he','she'].filter(x=>x.toLowerCase()!==res.subjRaw.toLowerCase());
+    const a=pick(other.filter(x=>E.subj(x).cls!==res.cls)||other)||pick(other);
+    const r2=E.make(res.t,res.pol,a,res.verb,res.obj,res.tail);
+    return [res.text+' ✓',r2.text+' ✓'];}catch(e){return [res.text+' ✓'];}
+}
+function breakdown(res){
+  return {Subject:res.subject,'Helping Verb':res.aux.join(' ')||'— (নেই)','Main Verb':res.main,'Verb Form':res.verbForm,Object:[res.obj,res.tail].filter(Boolean).join(' ')||'—',Tense:T[res.t].en,Formula:res.formula};
+}
+
+/* ---------- question constructors ---------- */
+let QID=0;
+function mk(type,t,o){return Object.assign({id:'q'+(++QID),type,t,diff:null,kind:'choice',key:type+'|'+t},o);}
+const TYPE_DIFF={mcq:'e',fill:'e',identify:'e',b2e:'m',e2b:'e',correct:'h',findmistake:'h',helpverb:'e',verbform:'e',arrange:'m',buildformula:'m',toneg:'m',toq:'m',toaff:'m',chooseformula:'m',matchformula:'m',matchbn:'e',complete:'m',writeown:'h',whytense:'h',compare:'h',person:'e',svo:'e'};
+const TYPE_LABEL={mcq:'MCQ — সঠিক উত্তর বাছাই',fill:'Fill in the blank',identify:'Identify the tense',b2e:'Bangla → English',e2b:'English → Bangla',correct:'Correct the sentence',findmistake:'Find the mistake',helpverb:'Choose the helping verb',verbform:'Select the verb form',arrange:'Arrange the words',buildformula:'Build with a formula',toneg:'Affirmative → Negative',toq:'Affirmative → Question',toaff:'Negative → Affirmative',chooseformula:'Choose the formula',matchformula:'Match tense with formula',matchbn:'Match English with Bangla',complete:'Complete the sentence',writeown:'Write your own sentence',whytense:'Why this tense?',compare:'Tense comparison',person:'Person & number',svo:'Subject, verb, object'};
+function setDiff(q,t){let d=TYPE_DIFF[q.type];if(d==='e'&&[3,7,9,10,11].includes(t))d='m';q.diff=d;return q;}
+function choiceQ(type,t,res,prompt,opts,ansIdx,extra){
+  const order=shuffle(opts.map((o,i)=>i));const options=order.map(i=>opts[i]);const answer=order.indexOf(ansIdx);
+  return setDiff(mk(type,t,Object.assign({kind:'choice',prompt,options,answer,res,key:type+'|'+(res?res.text:prompt)},extra||{})),t);
+}
+function sentenceQ(type,t,res,prompt,stem,bn,accepted,extra){
+  const tapOpts=(()=>{const d=distractSentences(res,3);if(d.length<2)return null;return d;})();
+  const cards=cardsOf(res.text);
+  let q=mk(type,t,Object.assign({kind:'sentence',prompt,stem,bn,accepted,res,answerText:res.text,cards:shuffle(cards),
+     tap:tapOpts?shuffle([res.text,...tapOpts]):null,key:type+'|'+(stem||'')+'|'+res.text},extra||{}));
+  return setDiff(q,t);
+}
+const G_={};
+G_.mcq=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const d=distractSentences(res,3);if(d.length<3)return G_.mcq(t);
+  return choiceQ('mcq',t,res,'Which sentence is correct? (কোন বাক্যটি সঠিক?)',[res.text,...d],0,{cat:'verbform',catAuto:true,pdfFree:true});};
+G_.fill=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const words=res.text.split(' ');const low=words.map(w=>strip(w).toLowerCase());
+  let target,wrongs=[];const useAux=res.aux.length&&Math.random()<.7;
+  if(useAux){const first=low.indexOf(res.aux[0]);const n=(res.aux[1]==='been'&&Math.random()<.5)?2:1; // blank first aux (and been)
+    let idxs=[first];if(res.aux.length>1&&low[first+1]==='been'&&n===2)idxs.push(first+1);
+    if(res.pol==='q'||res.pol==='nq'){idxs=[0];}
+    // for negative contraction forms keep simple
+    if(res.pol==='nq'||(res.pol==='n'&&low.includes('not')&&false))return G_.fill(t);
+    target=idxs.map(i=>words[i]).join(' ');const w2=words.slice();idxs.slice().reverse().forEach((i,k)=>{if(k===idxs.length-1)w2[i]='_____';else w2.splice(i,1);});
+    const stem=w2.join(' ');const ans=strip(target);const ansL=ans.toLowerCase();
+    const alts=new Set();corrupt(res).filter(c=>c.kind==='agree'||c.kind==='missaux').forEach(c=>{if(c.kind==='agree')alts.add(c.wrong);});
+    ['am','is','are','was','were','have','has','had','do','does','did','will','shall'].forEach(x=>alts.add(x));
+    let pool=[...alts].filter(x=>x!==ansL);
+    if(idxs.length===2){pool=[res.aux[0]==='has'?'have been':'has been','had been','is been','have'].filter(x=>x!==ansL);}
+    const first4=shuffle(pool.filter(x=>!(['will','shall','did'].includes(x)&&!['will','shall','did'].includes(ansL)&&Math.random()<.5))).slice(0,3);
+    return setDiff(mk('fill',t,{kind:'blank',prompt:'Fill in the blank (শূন্যস্থান পূরণ করো)',stem:(res.pol==='q'?stem.replace('_____','_____').replace(/\?$/,'?'):stem),res,blankAns:ansL,accepted:[ansL],options:shuffle([ansL,...first4]),cat:CAT_OF_KIND.agree&&'aux',cards:shuffle([ansL,...first4]),key:'fill|'+stem}),t);
+  }
+  const mi=low.indexOf(res.main.toLowerCase(),1)>=0?low.indexOf(res.main.toLowerCase(),1):low.indexOf(res.main.toLowerCase());
+  const w2=words.slice();w2[mi]='_____'+(res.t===0&&0?'':'');const ans=res.main;const wr=wrongMainForms(res).slice(0,3);
+  if(wr.length<3)return G_.fill(t);
+  return setDiff(mk('fill',t,{kind:'blank',prompt:`Fill in the blank with the correct form of “${V[res.verb].v1}” (সঠিক Verb form বসাও)`,stem:w2.join(' ')+'',res,blankAns:ans.toLowerCase(),accepted:[ans.toLowerCase()],options:shuffle([ans,...wr]),cards:shuffle([ans,...wr]),cat:'verbform',key:'fillv|'+w2.join(' ')}),t);};
+G_.identify=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));
+  const grp=T.map((x,i)=>i).filter(i=>i!==t&&(T[i].grp===T[t].grp||i%4===t%4));const dis=shuffle(grp).slice(0,3);
+  return choiceQ('identify',t,res,'Identify the tense of this sentence (এই বাক্যের Tense কী?)',[T[t].en,...dis.map(i=>T[i].en)],0,{stem:res.text,cat:'tense',bn:ex.bn&&res.pol==='a'?ex.bn:''});};
+G_.b2e=(t)=>{const ex=exOf(t,true);let pol='a',bn=ex.bn;const r=Math.random();if(r<.25&&ex.bnN){pol='n';bn=ex.bnN;}else if(r<.45&&ex.bnQ){pol='q';bn=ex.bnQ;}
+  const res=build(t,ex,pol,ex.s);return sentenceQ('b2e',t,res,'Translate into English (ইংরেজিতে অনুবাদ করো)',bn,bn,acceptedFor(res),{cat:'trans',hintTense:T[t].en,stemIsBn:true});};
+G_.e2b=(t)=>{const ex=exOf(t,true);const res=build(t,ex,'a',ex.s);
+  const pool=[];for(let k=0;k<12;k++)D.EX[k].forEach(e=>{if(e.bn&&e.bn!==ex.bn)pool.push(e);});
+  const same=D.EX[t].filter(e=>e.bn&&e.bn!==ex.bn);const dis=shuffle(uniq([...shuffle(same).slice(0,2).map(e=>e.bn),...shuffle(pool).slice(0,6).map(e=>e.bn)])).slice(0,3);
+  return choiceQ('e2b',t,res,'Choose the correct Bangla meaning (সঠিক বাংলা অর্থ বাছাই করো)',[ex.bn,...dis],0,{stem:res.text,cat:'trans',bn:ex.bn});};
+G_.correct=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const cs=corrupt(res);if(!cs.length)return G_.correct(t);const c=pick(cs);
+  return sentenceQ('correct',t,res,'Correct the incorrect sentence (ভুল বাক্যটি শুদ্ধ করো)',c.text,'',acceptedFor(res),{cat:CAT_OF_KIND[c.kind]||'verbform',wrongInfo:c,key:'correct|'+c.text});};
+G_.findmistake=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const cs=corrupt(res).filter(c=>c.kind!=='missaux');if(!cs.length)return G_.findmistake(t);const c=pick(cs);
+  const words=c.text.replace(/[.?!]$/,'').split(' ');const opts=words.slice();
+  return setDiff(mk('findmistake',t,{kind:'choice',prompt:'Find the grammatical mistake — click the wrong word (ভুল শব্দটি বাছাই করো)',stem:c.text,options:opts,answer:c.idx,res,cat:CAT_OF_KIND[c.kind]||'verbform',wrongInfo:c,fixed:res.text,key:'find|'+c.text,tokenMode:true}),t);};
+G_.helpverb=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','n','q']),subjFor(ex,!ex.bn));if(!res.aux.length)return G_.helpverb(t);
+  const words=res.text.split(' ');const low=words.map(w=>strip(w).toLowerCase());const idx=(res.pol==='q')?0:low.indexOf(res.aux[0]);const ans=low[idx];
+  if(!ans||/n't$/.test(ans))return G_.helpverb(t);
+  const w2=words.slice();w2[idx]='_____';
+  const pools={am:['is','are','do'],is:['are','am','does'],are:['is','am','do'],was:['were','is','did'],were:['was','are','did'],have:['has','had','do'],has:['have','had','does'],had:['have','has','did'],do:['does','did','will'],does:['do','did','will'],did:['do','does','had'],will:['shall','would','do'],shall:['will','should','do']};
+  if(!pools[ans])return G_.helpverb(t);
+  return choiceQ('helpverb',t,res,'Choose the correct helping verb (সঠিক Helping Verb বাছাই করো)',[ans,...pools[ans]],0,{stem:cap(w2.join(' ').replace(/^_____/,'_____')),cat:['am','is','are','was','were','have','has'].includes(ans)?'agree':'aux'});};
+G_.verbform=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const wr=wrongMainForms(res);if(wr.length<3)return G_.verbform(t);
+  const words=res.text.split(' ');const low=words.map(w=>strip(w).toLowerCase());const mi=low.indexOf(res.main.toLowerCase(),1)>=0?low.indexOf(res.main.toLowerCase(),1):0;const w2=words.slice();w2[mi]='_____';
+  return choiceQ('verbform',t,res,`Select the correct form of “${V[res.verb].v1}” (Verb-এর সঠিক রূপ বাছাই করো)`,[res.main,...wr.slice(0,3)],0,{stem:w2.join(' '),cat:'verbform'});};
+G_.arrange=(t)=>{const ex=exOf(t,Math.random()<.5);const bnOK=!!ex.bn;const res=build(t,ex,pick(['a','a','n','q']),bnOK&&Math.random()<.6?ex.s:subjFor(ex,!ex.bn));
+  return sentenceQ('arrange',t,res,'Arrange the words to make a correct sentence (শব্দগুলো সাজিয়ে বাক্য তৈরি করো)','','',acceptedFor(res),{cat:'order',startBuild:true,jumbled:true,hintTense:T[t].en});};
+G_.buildformula=(t)=>{const ex=exOf(t);const pol=pick(['a','n','q']);const res=build(t,ex,pol,subjFor(ex,!ex.bn));
+  const extras=shuffle(corrupt(res).map(c=>c.wrong).filter(x=>x&&x!=='—')).slice(0,2);
+  const q=sentenceQ('buildformula',t,res,`Build a sentence using the formula (সূত্র ব্যবহার করে বাক্য গঠন করো) — ${T[t].en} · ${POL_BN[pol]}`,'Formula: '+res.formula,'',acceptedFor(res),{cat:'order',startBuild:true,extraCards:extras,formula:res.formula});
+  q.cards=shuffle([...cardsOf(res.text),...extras]);return q;};
+function convQ(type,t,from,to,promptEn){const ex=exOf(t);const s=subjFor(ex,!ex.bn);const src=build(t,ex,from,s);const res=build(t,ex,to,s);
+  return sentenceQ(type,t,res,promptEn,src.text,'',acceptedFor(res),{cat:to==='n'||from==='n'?'neg':'qform',src});}
+G_.toneg=(t)=>convQ('toneg',t,'a','n','Change into the negative (Negative বাক্যে রূপান্তর করো)');
+G_.toq=(t)=>convQ('toq',t,'a','q','Change into a question (প্রশ্নবোধক বাক্যে রূপান্তর করো)');
+G_.toaff=(t)=>convQ('toaff',t,'n','a','Change into the affirmative (ইতিবাচক বাক্যে রূপান্তর করো)');
+G_.chooseformula=(t)=>{const ex=exOf(t);const pol=pick(['a','a','n','q']);const res=build(t,ex,pol,subjFor(ex,!ex.bn));
+  const others=shuffle([...Array(12).keys()].filter(i=>i!==t&&F[i][pol]!==F[t][pol])).slice(0,3);
+  return choiceQ('chooseformula',t,res,`Choose the formula that matches this ${POL_BN[pol].split(' ')[0]} sentence (সঠিক সূত্র বাছাই করো)`,[F[t][pol],...others.map(i=>F[i][pol])],0,{stem:res.text,cat:'tense'});};
+G_.matchformula=(t)=>{const ts=shuffle([...Array(12).keys()]).slice(0,4);if(!ts.includes(t))ts[0]=t;
+  return setDiff(mk('matchformula',t,{kind:'match',prompt:'Match each tense with its formula (Tense-এর সঙ্গে সূত্র মেলাও)',pairs:ts.map(i=>({l:T[i].en,r:F[i].a})),rightOrder:shuffle([0,1,2,3]),cat:'tense',key:'mf|'+ts.sort().join()}),t);};
+G_.matchbn=(t)=>{const l=shuffle(D.EX[t].filter(e=>e.bn)).slice(0,2);const o=shuffle(D.EX[(t+1+rnd(11))%12].filter(e=>e.bn)).slice(0,2);const all=[...l,...o];
+  return setDiff(mk('matchbn',t,{kind:'match',prompt:'Match each English sentence with its Bangla meaning (ইংরেজি বাক্যের সঙ্গে বাংলা অর্থ মেলাও)',pairs:all.map(e=>({l:E.make(e.t,'a',e.s,e.v,e.o,e.tail).text,r:e.bn})),rightOrder:shuffle([0,1,2,3]),cat:'trans',key:'mb|'+all.map(e=>e.id).sort().join()}),t);};
+G_.complete=(t)=>{const ex=exOf(t,Math.random()<.4);const res=build(t,ex,'a',subjFor(ex,!ex.bn));const words=res.text.replace(/[.?!]$/,'').split(' ');
+  const cut=res.aux.length?words.findIndex((w,i)=>i>0&&strip(w).toLowerCase()===res.aux[0])+1:2;if(cut<=0||words.length-cut<2)return G_.complete(t);
+  const head=words.slice(0,cut).join(' ');const rest=words.slice(cut).join(' ');
+  return setDiff(mk('complete',t,{kind:'blank',prompt:`Complete the sentence in ${T[t].en} (বাক্যটি সম্পূর্ণ করো)`,stem:head+' ______',res,blankAns:rest.toLowerCase(),accepted:[rest],options:shuffle([rest,...distractSentences(res,3).map(s=>s.replace(/[.?!]$/,'').split(' ').slice(cut).join(' '))].filter((x,i,a)=>a.indexOf(x)===i)).slice(0,4),cards:shuffle(cardsOf(rest+'.')),bn:ex.bn&&res.s===ex.s?ex.bn:'',cat:'verbform',tapIncludesAnswer:true,key:'comp|'+head+'|'+rest}),t);};
+G_.writeown=(t)=>{const ex=exOf(t);const s=pick(PV);const vk=pick(Object.keys(V).filter(k=>!['rain','rise'].includes(k)&&(t!==4||V[k].v1!==V[k].v2)));
+  const model=E.make(t,'a',s,vk,'','');
+  return setDiff(mk('writeown',t,{kind:'free',prompt:`Write your own English sentence in ${T[t].en} Tense (নিজে একটি বাক্য লেখো)`,stem:`Tense: ${T[t].en} · Subject: ${s} · Verb: ${V[vk].v1} (${V[vk].bn})`,hint:{s,vk},res:model,cat:'tense',key:'own|'+t+s+vk}),t);};
+G_.whytense=(t)=>{const ex=exOf(t);const res=build(t,ex,'a',subjFor(ex,!ex.bn));
+  const others=shuffle([...Array(12).keys()].filter(i=>i!==t)).slice(0,3);
+  return choiceQ('whytense',t,res,`Why is ${T[t].en} used here? (এই Tense কেন ব্যবহার হয়েছে?)`,[D.TM[t].rationale,...others.map(i=>D.TM[i].rationale)],0,{stem:res.text,cat:'tense'});};
+const GROUPS=[[0,1],[2,4],[2,3],[4,5,6],[6,7],[8,9],[10,11],[1,5,9],[2,6,10]];
+G_.compare=(t)=>{const grp=GROUPS.filter(g=>g.includes(t));if(!grp.length)return G_.compare(pick([0,1,2,4,6,8,10]));const g=pick(grp);
+  const ex=pick(D.EX[t].filter(e=>e.tail));if(!ex)return G_.compare((t+1)%12);const s=subjFor(ex,!ex.bn);
+  const opts=g.map(i=>E.make(i,'a',s,ex.v,ex.o,ex.tail).text);const res=build(t,ex,'a',s);
+  return choiceQ('compare',t,res,`Which sentence fits the time clue “${ex.tail}”? (Time clue অনুযায়ী কোন বাক্যটি সঠিক?)`,[res.text,...opts.filter(x=>x!==res.text)],0,{cat:'tense',tailClue:ex.tail});};
+G_.person=(t)=>{const L=[['Rahim','he','একজন ব্যক্তি, পুরুষ'],['Rahim and Karim','they','দুজন (বহুবচন)'],['The book','it','জড় বস্তু (একবচন)'],['The books','they','জড় বস্তু (বহুবচন)'],['Milk','it','অগণনীয় বস্তু'],['My mother','she','একজন নারী'],['The students','they','অনেক ব্যক্তি'],['A dog','it','প্রাণী (একবচন)'],['Tania','she','একজন নারী'],['You and I','we','তুমি ও আমি']];
+  const x=pick(L);const wrong=shuffle(['he','she','it','they','we','I','you'].filter(p=>p!==x[1])).slice(0,3);
+  return setDiff(mk('person',t,{kind:'choice',prompt:`“${x[0]}” — which pronoun can replace it? (কোন Pronoun বসবে?)`,options:shuffle([x[1],...wrong]).map(String),answer:0,cat:'agree',expl:`“${x[0]}” হলো ${x[2]}, তাই ${x[1]}।`,key:'person|'+x[0]}),t);};
+G_.svo=(t)=>{const ex=pick(D.EX[0].filter(e=>e.o));const res=E.make(0,'a',ex.s,ex.v,ex.o,'');const role=pick(['Subject','Verb','Object']);
+  const ans={Subject:res.subject,Verb:res.main,Object:res.obj}[role];const all=uniq([res.subject,res.main,res.obj,'a','the']).filter(x=>x&&x!==ans);
+  return choiceQ('svo',t,res,`In “${res.text}”, which part is the ${role}? (${role} কোনটি?)`,[ans,...shuffle(all).slice(0,3)],0,{cat:'order'});};
+// fix: choiceQ for svo/person options order arrays
+G_.person.fix=1;
+G_.mcq.t=1;
+
+/* person question needs options already strings w/ answer index 0; shuffle handled */
+const _person=G_.person;G_.person=(t)=>{const q=_person(t);const opts=q.options;const ans=opts[0];const order=shuffle(opts.map((o,i)=>i));q.options=order.map(i=>opts[i]);q.answer=order.indexOf(0);return q;};
+
+function gen(type,t,tries){tries=tries||0;try{const q=G_[type](t);q.pdfFree=undefined;return q;}catch(e){if(tries>20)throw e;return gen(type,t,tries+1);}}
+
+/* ---------- grading ---------- */
+function lessonTipFor(cat,t){return {cat,lesson:E.CAT_LESSON[cat],tense:t};}
+function finalizeFeedback(q,fb){fb.type=q.type;fb.t=q.t;fb.catBn=fb.cat?E.CAT_BN[fb.cat]:'';fb.catEn=fb.cat?E.CAT[fb.cat]:'';fb.tip=fb.cat?lessonTipFor(fb.cat,q.t):null;return fb;}
+const GOOD=['Excellent!','Correct Answer!','Well Done!','Perfect!'];
+function grade(q,resp){
+  const res=q.res;let score=0,fb={};
+  const bnOf=()=>q.bn||(q.res&&D.EX[q.res.t].find(e=>e.verb===undefined&&false))||'';
+  if(q.kind==='choice'){const ok=resp===q.answer;score=ok?1:0;
+    const yours=resp==null?'(উত্তর দেওয়া হয়নি)':q.options[resp];const right=q.options[q.answer];
+    fb={correct:ok,score,yours:q.tokenMode?(q.stem.replace(/[.?!]$/,'').split(' ')[resp]||yours):yours,answer:q.tokenMode?q.fixed:right,cat:q.cat};
+    if(res){fb.bn=q.bn||'';fb.why=q.tokenMode?`ভুল শব্দ: “${q.wrongInfo.wrong}” — সঠিক রূপ “${q.wrongInfo.right}”। ${whyText(res)}`:(q.type==='identify'||q.type==='whytense'||q.type==='compare'||q.type==='chooseformula'?`${T[res.t].en} Tense। ${D.TM[res.t].rationale} ${whyText(res)}`:whyText(res));fb.rule=res.formula;fb.remember=rememberPair(res);}
+    else{fb.why=q.expl||'';}
+    if(q.type==='findmistake'&&!ok)fb.cat=q.cat;
+    if(q.type==='helpverb'&&!ok){fb.cat=q.cat;}
+    if(q.type==='mcq'&&!ok){const c=corrupt(res).find(c=>c.text===q.options[resp]);fb.cat=c?CAT_OF_KIND[c.kind]:'tense';}
+    if(q.type==='e2b'&&!ok)fb.why='সঠিক অর্থ: '+q.options[q.answer]+'। '+(res?whyText(res):'');
+  } else if(q.kind==='blank'){
+    let txt=resp;const ok=E.norm(txt||'')===E.norm(q.blankAns);score=ok?1:0;
+    fb={correct:ok,score,yours:q.stem.replace(/_+/,'['+(txt||'?')+']'),answer:q.stem.replace(/_+/,q.blankAns?(q.type==='complete'?q.accepted[0]:q.blankAns):''),cat:q.cat,why:res?whyText(res):'',rule:res&&res.formula,remember:res&&rememberPair(res),bn:q.bn||''};
+    if(!ok&&q.type==='fill'){fb.cat=q.cat==='aux'?(['am','is','are','was','were','have','has'].includes(q.blankAns)?'agree':'aux'):'verbform';}
+    if(!ok&&q.type==='complete'){const c=E.checkSentence((q.stem.replace(/\s*_+/,'')+' '+(txt||'')).trim()+'.',acceptedFor(res),res.t);score=c.score*0.5>0?c.score:0;fb.score=score;fb.issues=c.issues;fb.cat=c.issues[0]?c.issues[0].cat:'verbform';fb.partial=score>0;if(c.correct){fb.correct=true;fb.score=1;score=1;}}
+  } else if(q.kind==='sentence'){
+    const c=E.checkSentence(resp||'',q.accepted,res.t);score=c.score;
+    const first=c.issues[0];
+    fb={correct:c.correct,partial:c.partial&&!c.correct,score,yours:resp||'(কিছু লেখা হয়নি)',answer:q.answerText,cat:c.correct?null:(first?first.cat:q.cat),issues:c.issues,bn:q.bn||'',why:c.correct?(c.alt?'আপনার বাক্যটি ব্যাকরণগতভাবে সঠিক এবং বিকল্প শব্দবিন্যাস হিসেবে গ্রহণযোগ্য। ':'')+whyText(res):(c.issues.map(i=>i.bn).join(' ')+' '+whyText(res)),rule:res.formula,remember:rememberPair(res),detT:c.detT};
+    if(!c.correct&&q.type==='b2e'&&c.detT!=null&&c.detT!==res.t&&!first)fb.cat='tense';
+    if(!c.correct&&c.issues.length&&c.issues[0].cat==='order'&&(q.type==='toneg'))fb.cat='neg';
+    if(!c.correct&&(q.type==='toneg'||q.type==='toaff')&&!c.issues.some(i=>i.cat==='spell'))fb.cat=(c.issues[0]&&['agree','verbform','missaux','spell'].includes(c.issues[0].cat))?c.issues[0].cat:'neg';
+    if(!c.correct&&q.type==='toq'&&!c.issues.some(i=>['agree','verbform','spell','missaux','tense'].includes(i.cat)))fb.cat='qform';
+  } else if(q.kind==='match'){
+    let ok=0;q.pairs.forEach((p,i)=>{if(resp&&resp[i]===q.rightOrder.indexOf(i)){ok++;}});
+    score=ok/q.pairs.length;fb={correct:score===1,partial:score>0&&score<1,score,yours:q.pairs.map((p,i)=>`${p.l} → ${resp&&resp[i]!=null&&resp[i]>=0?q.pairs[q.rightOrder[resp[i]]].r:'—'}`).join(' | '),answer:q.pairs.map(p=>`${p.l} → ${p.r}`).join(' | '),cat:q.cat,why:score===1?'সবগুলো সঠিক মিলেছে।':`${ok}/${q.pairs.length}টি মিলেছে। সূত্র ও অর্থ আবার মিলিয়ে দেখুন।`,rule:'',matchRows:q.pairs.map((p,i)=>({l:p.l,yours:resp&&resp[i]>=0?q.pairs[q.rightOrder[resp[i]]].r:'—',right:p.r,ok:resp&&resp[i]===q.rightOrder.indexOf(i)}))};
+  } else if(q.kind==='free'){
+    const txt=resp||'';const det=E.detect(txt);const iss=E.diagnose(txt,q.t);const w=E.toks(txt);
+    const hasVerb=w.some(x=>{const v=V[q.hint.vk];return [v.v1,v.s,v.v2,v.v3,v.ing].includes(x);});
+    const hasSubj=w.includes(q.hint.s.toLowerCase());
+    const serious=iss.filter(i=>i.cat!=='spell');const okT=det===q.t&&w.length>=2;
+    if(okT&&!serious.length&&!iss.length&&hasVerb)score=1;else if(okT&&hasVerb&&serious.length<=1)score=.5;else if(okT&&w.length>=2)score=.25;else score=0;
+    if(iss.some(i=>i.cat==='spell')&&score===1)score=.75;
+    const bd=txt?E.diagnose(txt,q.t):[];
+    fb={correct:score===1,partial:score>0&&score<1,score,yours:txt||'(কিছু লেখা হয়নি)',answer:q.res.text+' (আদর্শ উদাহরণ)',cat:okT?(serious[0]?serious[0].cat:null):'tense',issues:iss,
+      why:(txt?`আপনার বাক্যটি ${det!=null?T[det].en:'অজানা'} Tense হিসেবে শনাক্ত হয়েছে।`:'')+(okT?'':` কিন্তু প্রয়োজন ছিল ${T[q.t].en}। সূত্র: ${F[q.t].a}।`)+' '+iss.map(i=>i.bn).join(' ')+(hasVerb?'':` প্রশ্নে দেওয়া Verb “${V[q.hint.vk].v1}” ব্যবহার করা হয়নি।`)+(hasSubj?'':' প্রশ্নে দেওয়া Subject ব্যবহার করুন।'),rule:F[q.t].a,remember:rememberPair(q.res)};
+  }
+  fb.correctLabel=fb.correct?pick(GOOD):'Incorrect.';
+  fb.result=fb.correct?'Correct':(fb.partial?'Partially correct':'Incorrect');
+  if(!fb.cat&&!fb.correct)fb.cat='tense';
+  return finalizeFeedback(q,fb);
+}
+function similarOf(q){try{return gen(q.type,q.t);}catch(e){return null;}}
+
+/* ---------- exams ---------- */
+const ALLTYPES=Object.keys(TYPE_DIFF).filter(x=>!['person','svo'].includes(x));
+function buildQuestions(opts){
+  const n=opts.count||20;const tenses=opts.tenses&&opts.tenses.length?opts.tenses:[...Array(12).keys()];
+  const types=opts.types&&opts.types.length?opts.types:ALLTYPES;const seen=new Set();const out=[];let guard=0;
+  let plan;
+  if(opts.mixDiff!==false&&n===20){const byD={e:[],m:[],h:[]};types.forEach(t=>byD[TYPE_DIFF[t]].push(t));
+    const need={e:5,m:10,h:5};plan=[];['e','m','h'].forEach(d=>{const pool=byD[d].length?byD[d]:types;for(let i=0;i<need[d];i++)plan.push(pool[i%pool.length]);});
+    // shuffle within pools for variety
+    plan=shuffle(plan);
+  }else{plan=[];for(let i=0;i<n;i++)plan.push(types[i%types.length]);plan=shuffle(plan);}
+  if(n>20&&opts.mixDiff!==false){plan=[];const pool=shuffle(types);for(let i=0;i<n;i++)plan.push(pool[i%pool.length]);plan=shuffle(plan);}
+  let ti=shuffle(tenses.slice());let k=0;
+  for(const type of plan){let q=null,a=0;
+    while(!q&&a<40){const t=ti[k%ti.length];k++;a++;try{const c=gen(type,t);if(seen.has(c.key))continue;seen.add(c.key);q=c;}catch(e){}}
+    if(q)out.push(q);}
+  while(out.length<n&&guard++<200){const type=pick(types),t=pick(tenses);try{const c=gen(type,t);if(!seen.has(c.key)){seen.add(c.key);out.push(c);}}catch(e){}}
+  if(opts.mixDiff!==false&&n===20){const order={e:0,m:1,h:2};out.sort((a,b)=>order[a.diff]-order[b.diff]);}
+  return out.slice(0,n);
+}
+const SIMPLE=[0,4,8];
+const EXAMS=[
+ {id:'e1',title:'Foundation Test',bn:'ফাউন্ডেশন টেস্ট',desc:'Subject, Verb, Object, Person, Number, Verb Forms, Helping Verbs.',level:1,types:['person','svo','verbform','helpverb','fill','mcq','identify','chooseformula'],tenses:[0,1,2,4]},
+ {id:'e2',title:'Present Tense Test',bn:'বর্তমান কাল টেস্ট',desc:'20 questions covering all four Present Tenses.',level:2,tenses:[0,1,2,3]},
+ {id:'e3',title:'Past Tense Test',bn:'অতীত কাল টেস্ট',desc:'20 questions covering all four Past Tenses.',level:3,tenses:[4,5,6,7]},
+ {id:'e4',title:'Future Tense Test',bn:'ভবিষ্যৎ কাল টেস্ট',desc:'20 questions covering all four Future Tenses.',level:4,tenses:[8,9,10,11]},
+ {id:'e6',title:'Mixed Tense Test',bn:'মিশ্র Tense টেস্ট',desc:'20 randomly selected questions from all 12 tenses.',level:7},
+ {id:'e7',title:'Translation Test',bn:'অনুবাদ টেস্ট',desc:'20 Bangla-to-English and English-to-Bangla questions.',level:6,types:['b2e','e2b'],mixDiff:false},
+ {id:'e8',title:'Sentence Making Test',bn:'বাক্য গঠন টেস্ট',desc:'20 Bangla prompts — create each English sentence yourself.',level:6,types:['b2e'],mixDiff:false,writeOnly:true},
+ {id:'e9',title:'Grammar Correction Test',bn:'ব্যাকরণ সংশোধন টেস্ট',desc:'20 incorrect English sentences that you must correct.',level:5,types:['correct'],mixDiff:false,writeOnly:true},
+ {id:'e10',title:'Helping Verb Master Test',bn:'Helping Verb মাস্টার টেস্ট',desc:'am, is, are, was, were, have, has, had, do, does, did, will and shall.',level:1,types:['helpverb','fill','mcq'],mixDiff:false},
+ {id:'e11',title:'Verb Form Examination',bn:'Verb Form পরীক্ষা',desc:'V1, V2, V3, V-ing and subject-based verb forms.',level:1,types:['verbform','fill','mcq','correct'],mixDiff:false},
+ {id:'e12',title:'Negative and Question Formation',bn:'Negative ও Question গঠন',desc:'All sentence transformation rules.',level:2,types:['toneg','toq','toaff','fill','correct'],mixDiff:false},
+ {id:'e13',title:'Tense Comparison Examination',bn:'Tense তুলনা পরীক্ষা',desc:'Confusing pairs and differences between similar tenses.',level:5,types:['compare','whytense','identify','chooseformula'],mixDiff:false},
+ {id:'e14',title:'Advanced Mixed Examination',bn:'অ্যাডভান্সড মিশ্র পরীক্ষা',desc:'Harder questions needing contextual tense selection.',level:7,types:['compare','correct','findmistake','whytense','writeown','b2e','buildformula','toq','toneg'],mixDiff:false}
+];
+for(let t=0;t<12;t++)EXAMS.push({id:'t'+t,title:T[t].en+' Test',bn:T[t].bn+' টেস্ট',desc:'20 questions on '+T[t].en+' only.',level:2+Math.floor(t/4),tenses:[t],tense:t,group:'individual'});
+EXAMS.push({id:'final',title:'Grand Final Examination',bn:'গ্র্যান্ড ফাইনাল পরীক্ষা',desc:'100 questions covering the complete syllabus. New random questions on every attempt.',level:8,count:100,final:true});
+EXAMS.push({id:'identify',title:'Identify the Tense Challenge',bn:'Tense চেনো',desc:'20 sentences — name the tense, then see why.',level:5,types:['identify'],mixDiff:false});
+function examById(id){return EXAMS.find(e=>e.id===id);}
+function buildExam(id,extra){const sp=examById(id);return buildQuestions(Object.assign({count:sp.count||20},sp,extra||{}));}
+/* Level definitions: 8-level journey */
+const LEVELS=[
+ {n:1,title:'Grammar Foundation',bn:'ব্যাকরণের ভিত্তি',lessons:['what','sov','verbforms','helping','be','have','do','forms','master','translate'],exam:'e1'},
+ {n:2,title:'Present Tense Mastery',bn:'বর্তমান কাল আয়ত্ত',lessons:['t0','t1','t2','t3'],exam:'e2'},
+ {n:3,title:'Past Tense Mastery',bn:'অতীত কাল আয়ত্ত',lessons:['t4','t5','t6','t7'],exam:'e3'},
+ {n:4,title:'Future Tense Mastery',bn:'ভবিষ্যৎ কাল আয়ত্ত',lessons:['t8','t9','t10','t11'],exam:'e4'},
+ {n:5,title:'Tense Comparison',bn:'Tense তুলনা',lessons:['comparison','cheat'],exam:'e13'},
+ {n:6,title:'Sentence Making',bn:'বাক্য গঠন',lessons:['practice'],exam:'e8'},
+ {n:7,title:'Mixed Tense Practice',bn:'মিশ্র Tense অনুশীলন',lessons:['answers'],exam:'e6'},
+ {n:8,title:'Final Examination',bn:'ফাইনাল পরীক্ষা',lessons:[],exam:'final'}];
+/* practice rounds for a lesson: Quick Check 5, R1 10, R2 10, Challenge 10, Chapter exam 20 */
+const ROUNDS=[{id:'quick',title:'Quick Check',n:5,types:['mcq','fill','identify','helpverb','verbform','e2b','matchbn']},
+ {id:'r1',title:'Practice Round 1',n:10,types:['fill','verbform','helpverb','identify','mcq','arrange','e2b','chooseformula','toneg','toq']},
+ {id:'r2',title:'Practice Round 2',n:10,types:['b2e','toneg','toq','toaff','arrange','complete','buildformula','correct','matchbn','fill']},
+ {id:'ch',title:'Challenge Round',n:10,types:['correct','findmistake','b2e','writeown','whytense','compare','buildformula','toq','toaff','complete']}];
+function buildRound(round,tenses,extra){const r=ROUNDS.find(x=>x.id===round);return buildQuestions(Object.assign({count:r.n,types:r.types,tenses,mixDiff:false},extra||{}));}
+G.TM_Q={gen,grade,similarOf,buildQuestions,buildExam,buildRound,EXAMS,examById,ROUNDS,LEVELS,TYPE_LABEL,TYPE_DIFF,corrupt,whyText,breakdown,acceptedFor,cardsOf,POL_BN,PERSON,FORM_BN,ALLTYPES,rememberPair};
+})(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,179 @@
+/* UI helpers + quiz Runner (practice mode with instant feedback; exam mode with deferred grading) */
+(function(G){
+'use strict';
+const E=G.TM_ENGINE,Q=G.TM_Q,ST=G.TM_STORE,T=E.T;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function h(tag,attrs,kids){const e=document.createElement(tag);if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='html')e.innerHTML=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':v);}
+  (kids||[]).forEach(c=>{if(c==null)return;e.appendChild(typeof c==='string'?document.createTextNode(c):c);});return e;}
+function toast(msg){const r=document.getElementById('toast-root');const t=h('div',{class:'toast',text:msg});r.appendChild(t);setTimeout(()=>t.remove(),2600);}
+function modal(html,opt){opt=opt||{};const root=document.getElementById('modal-root');const bg=h('div',{class:'modal-bg',role:'dialog','aria-modal':'true'});const m=h('div',{class:'modal'+(opt.wide?' wide':''),html});bg.appendChild(m);
+  const close=()=>{bg.remove();document.removeEventListener('keydown',kd);};const kd=e=>{if(e.key==='Escape'&&!opt.sticky)close();};document.addEventListener('keydown',kd);
+  if(!opt.sticky)bg.addEventListener('mousedown',e=>{if(e.target===bg)close();});root.appendChild(bg);return {el:m,close};}
+function confirmBox(msg,yes,no){return new Promise(res=>{const mm=modal(`<p style="font-size:1.05rem">${msg}</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" data-n>${no||'Cancel'}</button><button class="btn" data-y>${yes||'OK'}</button></div>`,{sticky:true});mm.el.querySelector('[data-y]').onclick=()=>{mm.close();res(true);};mm.el.querySelector('[data-n]').onclick=()=>{mm.close();res(false);};});}
+const LET='ABCDEFGH';
+function fbHtml(fb,q,opts){
+  opts=opts||{};const cls=fb.correct?'':(fb.partial?'part':'bad');
+  let s=`<div class="fb ${cls}" role="status">`;
+  if(fb.correct){s+=`<h4>✅ ${esc(fb.correctLabel)}</h4><dl>`;
+    if(fb.matchRows)s+=`<dt>Answer</dt><dd>${fb.matchRows.map(r=>esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>Correct Answer</dt><dd>${esc(fb.answer)}</dd>`;
+    if(fb.bn)s+=`<dt>বাংলা অর্থ</dt><dd>${esc(fb.bn)}</dd>`;
+    if(fb.why)s+=`<dt>কেন সঠিক?</dt><dd>${esc(fb.why)}</dd>`;
+    s+='</dl>';
+  }else{
+    s+=`<h4>${fb.partial?'🟡 Partly correct — '+Math.round(fb.score*100)+'% marks':'❌ Incorrect'}</h4><dl>`;
+    s+=`<dt>Your Answer</dt><dd>${esc(fb.yours)}</dd>`;
+    if(fb.matchRows)s+=`<dt>Correct Answer</dt><dd>${fb.matchRows.map(r=>(r.ok?'✓ ':'✗ ')+esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>Correct Answer</dt><dd><b>${esc(fb.answer)}</b></dd>`;
+    s+=`<dt>Result</dt><dd>${esc(fb.result)}</dd>`;
+    if(fb.bn)s+=`<dt>বাংলা অর্থ</dt><dd>${esc(fb.bn)}</dd>`;
+    s+=`<dt>কেন ভুল হয়েছে?</dt><dd>${esc(fb.why||'')}</dd>`;
+    if(fb.rule)s+=`<dt>Grammar Rule</dt><dd class="en"><b>${esc(fb.rule)}</b></dd>`;
+    if(fb.remember&&fb.remember.length)s+=`<dt>Remember</dt><dd class="en">${fb.remember.map(esc).join('<br>')}</dd>`;
+    if(fb.catBn)s+=`<dt>Your Mistake Category</dt><dd>${esc(fb.catBn)} <span class="muted small">(${esc(fb.catEn)})</span></dd>`;
+    if(fb.tip){const l=ST.lessonById(fb.tip.lesson);if(l)s+=`<dt>Improvement Tip</dt><dd>Revise: <a href="#lesson-${l.id}">${esc(l.title)}</a> · <a href="#lesson-t${fb.tip.tense}">${esc(T[fb.tip.tense].en)}</a></dd>`;}
+    s+='</dl>';
+  }
+  return s+'</div>';
+}
+/* ---------- Runner ---------- */
+function Runner(root,cfg){
+  const exam=cfg.mode==='exam';const qs=cfg.questions;const N=qs.length;
+  const st=cfg.resume||{idx:0,resp:{},flags:{},remaining:cfg.timerSec||0,elapsed:0};
+  let idx=st.idx,resp=st.resp,flags=st.flags,checked=st.checked||{},recorded=st.recorded||{},remaining=st.remaining,elapsed=st.elapsed,paused=false,tick=null,done=false,fs=false;
+  const mapScore={};
+  function modesFor(q){
+    if(cfg.writeOnly&&(q.kind==='sentence'||q.kind==='blank'))return ['write'];
+    if(q.kind==='sentence'){const m=['write','build'];if(q.tap)m.push('tap');return q.startBuild?['build','write',...(q.tap?['tap']:[])]:m;}
+    if(q.kind==='blank'){return q.type==='complete'?['write','build']:['tap','write','build'];}
+    return [];}
+  function getR(i){return resp[i];}
+  function valueOf(i){const q=qs[i],r=resp[i];if(!r)return q.kind==='match'?[]:null;
+    if(q.kind==='choice')return r.v;if(q.kind==='match')return r.v||[];
+    if(q.kind==='free')return r.v||'';
+    if(r.mode==='build')return (r.v||[]).map(ci=>q.cards[ci]).join(' ');
+    return r.v==null?'':r.v;}
+  function answered(i){const q=qs[i],r=resp[i];if(!r)return false;if(q.kind==='choice')return r.v!=null;if(q.kind==='match')return (r.v||[]).some(x=>x>=0);if(r.mode==='build')return (r.v||[]).length>0;return !!(r.v&&String(r.v).trim());}
+  function gradeAt(i){return Q.grade(qs[i],valueOf(i));}
+  function startTimer(){stop();tick=setInterval(()=>{if(paused||done)return;elapsed++;if(exam&&elapsed%15===0)persist();},1000);}
+  function stop(){if(tick){clearInterval(tick);tick=null;}}
+  function fmt(s){s=Math.max(0,s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+  function updTimer(){}
+  function persist(){if(!exam||done||!cfg.examId)return;ST.S.paused={examId:cfg.examId,title:cfg.title,questions:qs,state:{idx,resp,flags,remaining,elapsed,checked,recorded},ts:Date.now(),timerSec:cfg.timerSec,writeOnly:!!cfg.writeOnly};ST.save();}
+  function clearPersist(){if(ST.S.paused&&ST.S.paused.examId===cfg.examId){ST.S.paused=null;ST.save();}}
+  function render(){
+    root.innerHTML='';const q=qs[idx];const wrap=h('div',{class:'qwrap'});const shell=fs?h('div',{class:'fs-overlay'},[wrap]):null;
+    const head=h('div',{class:'qhead'},[h('b',{class:'en',text:`Question ${idx+1} / ${N}`}),h('span',{class:'chip',text:Q.TYPE_LABEL[q.type]||q.type}),h('span',{class:'chip',text:{e:'Easy',m:'Medium',h:'Hard'}[q.diff]}),h('span',{class:'sp'})]);
+    if(exam){head.appendChild(h('button',{class:'btn ghost sm',text:fs?'⤢ Exit full screen':'⛶ Full screen',onclick:()=>{fs=!fs;try{if(fs&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!fs&&document.fullscreenElement)document.exitFullscreen();}catch(e){}render();}}));}
+    wrap.appendChild(head);wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
+    
+    const box=h('div',{class:'card qbox',style:'margin-top:14px'});
+    box.appendChild(h('div',{class:'qprompt',text:q.prompt}));
+    if(q.stem)box.appendChild(h('div',{class:'qstem'+(q.stemIsBn?' bnst':''),text:q.stem+(q.type==='b2e'||q.tailClue?'':'')}));
+    if(q.type==='b2e'&&!exam)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
+    if(q.type==='arrange'&&!exam)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
+    if(q.type==='e2b'||q.type==='identify'){}
+    if(q.type==='identify'&&q.bn&&checked[idx])box.appendChild(h('div',{class:'muted',text:q.bn}));
+    const area=h('div');box.appendChild(area);const fbBox=h('div');box.appendChild(fbBox);wrap.appendChild(box);
+    renderAnswer(q,area,fbBox);
+    // controls
+    const ctl=h('div',{class:'row',style:'margin-top:16px'});
+    if(exam){
+      ctl.appendChild(h('button',{class:'btn ghost',text:'← Prev',disabled:idx===0,onclick:()=>go(idx-1)}));
+      ctl.appendChild(h('button',{class:'btn ghost',text:flags[idx]?'⚑ Flagged':'⚐ Flag',onclick:()=>{flags[idx]=!flags[idx];render();}}));
+      ctl.appendChild(h('span',{class:'sp'}));
+      if(!checked[idx]&&q.kind!=='choice')ctl.appendChild(h('button',{class:'btn orange',text:'Check ✓',onclick:()=>check()}));
+      if(idx<N-1)ctl.appendChild(h('button',{class:'btn',text:'Next →',onclick:()=>go(idx+1)}));
+      ctl.appendChild(h('button',{class:'btn green',text:'Finish & see result ✓',onclick:askSubmit}));
+      wrap.appendChild(ctl);
+      const grid=h('div',{class:'navgrid',role:'group','aria-label':'Question navigator'});for(let i=0;i<N;i++){grid.appendChild(h('button',{class:(checked[i]?(checked[i].correct?'ok ':checked[i].partial?'part ':'no '):(answered(i)?'ans ':''))+(i===idx?'cur ':'')+(flags[i]?'flag':''),text:String(i+1),'aria-label':'Go to question '+(i+1),onclick:()=>go(i)}));}wrap.appendChild(h('div',{class:'muted small',style:'margin-top:14px',text:`Checked ${Object.values(checked).filter(Boolean).length} of ${N} · 🟢 correct · 🟡 partly · 🔴 wrong · orange border = flagged`}));wrap.appendChild(grid);
+    }else{wrap.appendChild(ctl);ctl.id='pctl';}
+    root.appendChild(shell||wrap);
+    if(!checked[idx]){const fi=root.querySelector('#ans-in');if(fi&&innerWidth>700)setTimeout(()=>fi.focus({preventScroll:true}),30);}
+    if(!exam)practiceControls(q,ctl,fbBox);
+    if(checked[idx])showFb(q,fbBox);
+  }
+  function go(i){if(i<0||i>=N)return;idx=i;if(exam)persist();render();window.scrollTo(0,0);}
+  function setR(v,mode,rerender){resp[idx]=Object.assign({mode:(resp[idx]&&resp[idx].mode)||mode},{v});if(mode)resp[idx].mode=mode;}
+  function renderAnswer(q,area,fbBox){
+    const lock=!!checked[idx];
+    if(q.kind==='choice'){
+      const tok=q.tokenMode;const box=h('div',{class:'opts'+(tok?' inline':'')});
+      q.options.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(tok?' tok':'')+(r&&r.v===i?' sel':''),onclick:()=>{if(lock)return;setR(i,'tap');check(true);}},[tok?null:h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
+        if(lock){if(i===q.answer)b.classList.add('ok');else if(r&&r.v===i)b.classList.add('no');b.disabled=true;}box.appendChild(b);});
+      area.appendChild(box);return;}
+    if(q.kind==='match'){
+      const r=resp[idx]||{v:q.pairs.map(()=>-1)};const v=r.v;
+      q.pairs.forEach((p,i)=>{const sel=h('select',{'aria-label':'Match '+p.l,disabled:lock,onchange:e=>{const nv=(resp[idx]&&resp[idx].v||q.pairs.map(()=>-1)).slice();nv[i]=+e.target.value;resp[idx]={v:nv};if(exam)persistSoft();}},[h('option',{value:'-1',text:'— choose —'}),...q.rightOrder.map((ri,k)=>h('option',{value:String(k),text:q.pairs[ri].r,selected:v[i]===k}))]);
+        area.appendChild(h('div',{class:'match-row'},[h('div',{class:'en',style:'font-weight:700',text:p.l}),sel]));});return;}
+    if(q.kind==='free'){
+      const ta=h('textarea',{id:'ans-in',placeholder:'Write your English sentence here…',disabled:lock,'aria-label':'Your answer',oninput:e=>{resp[idx]={v:e.target.value,mode:'write'};}});ta.value=(resp[idx]&&resp[idx].v)||'';area.appendChild(ta);return;}
+    // blank & sentence
+    const modes=modesFor(q);let mode=(resp[idx]&&resp[idx].mode)||modes[0];if(!modes.includes(mode))mode=modes[0];
+    if(modes.length>1&&!lock){const mb=h('div',{class:'modes',role:'tablist'});const L={tap:'👆 Tap & Select',write:'✍ Write',build:'🧩 Build'};modes.forEach(m=>mb.appendChild(h('button',{class:m===mode?'on':'',text:L[m],role:'tab',onclick:()=>{resp[idx]={mode:m,v:m==='build'?[]:''};render();}})));area.appendChild(mb);}
+    if(mode==='tap'){
+      const opts=q.kind==='blank'?q.options:q.tap;const box=h('div',{class:'opts'});
+      opts.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(r&&r.mode==='tap'&&r.v===o?' sel':''),onclick:()=>{if(lock)return;resp[idx]={mode:'tap',v:o};check(true);}},[h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
+        if(lock){const fbk=checked[idx];if(q.kind==='blank'?E.norm(o)===E.norm(q.blankAns):(q.accepted.map(E.norm).includes(E.norm(o))))b.classList.add('ok');else if(r&&r.v===o)b.classList.add('no');b.disabled=true;}box.appendChild(b);});area.appendChild(box);
+      resp[idx]=resp[idx]||{mode:'tap',v:null};return;}
+    if(mode==='write'){
+      const inp=q.kind==='blank'&&q.type!=='complete'?h('input',{type:'text',id:'ans-in',autocomplete:'off',autocapitalize:'off',spellcheck:'false',placeholder:'Type the missing word(s)…',disabled:lock,'aria-label':'Your answer'}):h('textarea',{id:'ans-in',placeholder:q.type==='b2e'?'Type your English sentence… (আপনার ইংরেজি বাক্য লিখুন)':'Type your answer…',disabled:lock,'aria-label':'Your answer',style:'min-height:90px'});
+      inp.value=(resp[idx]&&resp[idx].mode==='write'&&resp[idx].v)||'';inp.addEventListener('input',e=>{resp[idx]={mode:'write',v:e.target.value};if(exam)persistSoft();});
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!checked[idx])check();else if(exam)go(idx+1);else next();}});area.appendChild(inp);resp[idx]=resp[idx]||{mode:'write',v:''};if(!resp[idx].mode)resp[idx].mode='write';return;}
+    if(mode==='build'){
+      const r=(resp[idx]&&resp[idx].mode==='build'&&resp[idx])||{mode:'build',v:[]};resp[idx]=r;
+      const slot=h('div',{class:'slot','aria-label':'Your sentence'});const pool=h('div',{class:'opts inline'});
+      const paint=()=>{slot.innerHTML='';pool.innerHTML='';if(!r.v.length)slot.appendChild(h('span',{class:'muted small',text:'Tap the word cards below to build your sentence…'}));
+        r.v.forEach((ci,k)=>slot.appendChild(h('button',{class:'cardw in',text:q.cards[ci],'aria-label':'Remove '+q.cards[ci],onclick:()=>{if(lock)return;r.v.splice(k,1);paint();}})));
+        q.cards.forEach((c,ci)=>pool.appendChild(h('button',{class:'cardw'+(r.v.includes(ci)?' used':''),text:c,disabled:lock,onclick:()=>{if(lock)return;r.v.push(ci);paint();}})));};
+      paint();area.appendChild(slot);area.appendChild(pool);if(!lock)area.appendChild(h('button',{class:'btn ghost sm',style:'margin-top:10px',text:'↺ Clear',onclick:()=>{r.v.length=0;paint();}}));
+      if(q.kind==='blank'&&q.type==='fill'){/* single card select */}
+    }
+  }
+  function persistSoft(){}
+  function practiceControls(q,ctl,fbBox){
+    ctl.innerHTML='';
+    if(!checked[idx]){if(q.kind!=='choice'||false)ctl.appendChild(h('button',{class:'btn',text:'Check ✓',onclick:()=>check()}));
+      else ctl.appendChild(h('span',{class:'muted small',text:'Tap an option to check instantly.'}));
+      ctl.appendChild(h('button',{class:'btn ghost',text:'Skip →',onclick:()=>{checked[idx]=null;next();}}));}
+    else{const fb=checked[idx];
+      if(!fb.correct){ctl.appendChild(h('button',{class:'btn orange',text:'↻ Try again',onclick:()=>{delete checked[idx];delete resp[idx];render();}}));
+        ctl.appendChild(h('button',{class:'btn purple',text:'Similar question ➜',onclick:()=>{const s=Q.similarOf(q);if(s){qs.splice(idx+1,0,s);N_inc();next();}}}));}
+      ctl.appendChild(h('span',{class:'sp'}));ctl.appendChild(h('button',{class:'btn',text:idx<N-1?'Next →':'Finish ✓',onclick:next}));}
+  }
+  function N_inc(){}
+  function check(instant){
+    const q=qs[idx];if(!answered(idx)&&!instant){toast('Please answer first (আগে উত্তর দিন)');return;}
+    const fb=gradeAt(idx);checked[idx]=fb;
+    if(!recorded[idx]){recorded[idx]=1;ST.record(q,fb,exam?'exam':cfg.src,cfg.title);}
+    if(exam)persist();render();setTimeout(()=>{const f=root.querySelector('.fb');if(f)f.scrollIntoView({block:'nearest',behavior:'smooth'});},60);
+  }
+  function showFb(q,box){const fb=checked[idx];if(!fb)return;box.innerHTML=fbHtml(fb,q);
+    if(!fb.correct&&q.type==='buildformula'){}
+  }
+  function next(){if(idx<qs.length-1){idx++;render();window.scrollTo(0,0);}else finish(false);}
+  async function askSubmit(){const un=Array.from({length:N},(_,i)=>i).filter(i=>!answered(i)).length;const ok=await confirmBox(`Finish the test now?${un?` <b>${un}</b> question(s) are unanswered and will score 0.`:''}`,'Finish','Keep going');if(ok)finish(false);}
+  function finish(auto){
+    if(done)return;done=true;stop();
+    if(exam){
+      const details=[];let score=0;
+      qs.forEach((q,i)=>{const fb=answered(i)?gradeAt(i):Q.grade(q,q.kind==='match'?[]:(q.kind==='choice'?null:''));if(!answered(i)){fb.yours='(উত্তর দেওয়া হয়নি)';fb.correct=false;fb.score=0;fb.partial=false;fb.result='Unanswered';}
+        score+=fb.score;if(!recorded[i])ST.record(q,fb,'exam',cfg.title);details.push({type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb.yours,answer:fb.answer,score:fb.score,correct:!!fb.correct,partial:!!fb.partial,why:fb.why,bn:fb.bn||'',rule:fb.rule||'',cat:fb.cat||'',remember:fb.remember||[],matchRows:fb.matchRows||null,result:fb.result,tip:fb.tip||null,catBn:fb.catBn||'',catEn:fb.catEn||''});});
+      const rec={id:cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
+      ST.S.exams.push(rec);if(ST.S.exams.length>60)ST.S.exams.shift();clearPersist();ST.save();ST.flush();
+      if(fs){try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}}
+      cfg.onFinish&&cfg.onFinish(rec);
+    }else{
+      let sc=0,cor=0;qs.forEach((q,i)=>{const f=checked[i];if(f){sc+=f.score;if(f.correct)cor++;}});
+      cfg.onFinish&&cfg.onFinish({score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs});
+    }
+  }
+  function kd(e){if(done||paused)return;const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;const q=qs[idx];
+    if(q.kind==='choice'&&/^[1-8]$/.test(e.key)&&+e.key<=q.options.length&&!(checked[idx])){setR(+e.key-1,'tap');check(true);}
+    else if(e.key==='ArrowRight'&&exam)go(idx+1);else if(e.key==='ArrowLeft'&&exam)go(idx-1);
+    else if(e.key==='Enter'&&checked[idx]){e.preventDefault();if(exam){if(idx<N-1)go(idx+1);}else next();}}
+  document.addEventListener('keydown',kd);
+  const fsc=()=>{if(fs&&!document.fullscreenElement&&!done){fs=false;render();}};document.addEventListener('fullscreenchange',fsc);
+  render();startTimer();
+  return {destroy(){stop();done=true;document.removeEventListener('keydown',kd);document.removeEventListener('fullscreenchange',fsc);},persist};
+}
+G.TM_UI={h,esc,toast,modal,confirmBox,fbHtml,Runner};
+})(window);
