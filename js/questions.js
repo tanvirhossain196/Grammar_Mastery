@@ -16,7 +16,7 @@ function subjFor(ex,vary){
   return ex.s;
 }
 function exOf(t,needBn){let l=D.EX[t];if(needBn)l=l.filter(e=>e.bn);return pick(l);}
-function build(t,ex,pol,s,opts){return E.make(t,pol||'a',s||ex.s,ex.v,ex.o,ex.tail,opts);}
+function build(t,ex,pol,s,opts){return E.makeEx(t,pol||'a',ex,s,opts);}
 function sameEx(res){return res.verb+'|'+res.obj+'|'+res.tail;}
 
 /* ---------- corruption ---------- */
@@ -101,10 +101,11 @@ function whyText(res){ // Bangla explanation why sentence is correct
   return parts.join(' ');
 }
 function rememberPair(res){
-  try{const other=['I','you','we','they','he','she'].filter(x=>x.toLowerCase()!==res.subjRaw.toLowerCase());
-    const a=pick(other.filter(x=>E.subj(x).cls!==res.cls)||other)||pick(other);
-    const r2=E.make(res.t,res.pol,a,res.verb,res.obj,res.tail);
-    return [res.text+' ✓',r2.text+' ✓'];}catch(e){return [res.text+' ✓'];}
+  try{const ex={s:res.subjRaw,v:res.verb,o:res.obj,tail:res.tail};
+    const cands=shuffle(['I','you','we','they','he','she'].filter(x=>x.toLowerCase()!==res.subjRaw.toLowerCase()));
+    const diff=cands.filter(x=>E.subj(x).cls!==res.cls);
+    for(const a of [...diff,...cands]){const ad=E.adaptEx(ex,a);if(!ad)continue;const r2=E.make(res.t,res.pol,a,res.verb,ad.o,ad.tail);return [res.text+' ✓',r2.text+' ✓'];}
+    return [res.text+' ✓'];}catch(e){return [res.text+' ✓'];}
 }
 function breakdown(res){
   return {Subject:res.subject,'Helping Verb':res.aux.join(' ')||'— (নেই)','Main Verb':res.main,'Verb Form':res.verbForm,Object:[res.obj,res.tail].filter(Boolean).join(' ')||'—',Tense:T[res.t].en,Formula:res.formula};
@@ -205,7 +206,7 @@ G_.whytense=(t)=>{const ex=exOf(t);const res=build(t,ex,'a',subjFor(ex,!ex.bn));
 const GROUPS=[[0,1],[2,4],[2,3],[4,5,6],[6,7],[8,9],[10,11],[1,5,9],[2,6,10]];
 G_.compare=(t)=>{const grp=GROUPS.filter(g=>g.includes(t));if(!grp.length)return G_.compare(pick([0,1,2,4,6,8,10]));const g=pick(grp);
   const ex=pick(D.EX[t].filter(e=>e.tail));if(!ex)return G_.compare((t+1)%12);const s=subjFor(ex,!ex.bn);
-  const opts=g.map(i=>E.make(i,'a',s,ex.v,ex.o,ex.tail).text);const res=build(t,ex,'a',s);
+  const opts=g.map(i=>E.makeEx(i,'a',ex,s).text);const res=build(t,ex,'a',s);
   return choiceQ('compare',t,res,`Which sentence fits the time clue “${ex.tail}”? (Time clue অনুযায়ী কোন বাক্যটি সঠিক?)`,[res.text,...opts.filter(x=>x!==res.text)],0,{cat:'tense',tailClue:ex.tail});};
 G_.person=(t)=>{const L=[['Rahim','he','একজন ব্যক্তি, পুরুষ'],['Rahim and Karim','they','দুজন (বহুবচন)'],['The book','it','জড় বস্তু (একবচন)'],['The books','they','জড় বস্তু (বহুবচন)'],['Milk','it','অগণনীয় বস্তু'],['My mother','she','একজন নারী'],['The students','they','অনেক ব্যক্তি'],['A dog','it','প্রাণী (একবচন)'],['Tania','she','একজন নারী'],['You and I','we','তুমি ও আমি']];
   const x=pick(L);const wrong=shuffle(['he','she','it','they','we','I','you'].filter(p=>p!==x[1])).slice(0,3);
@@ -277,19 +278,19 @@ const ALLTYPES=Object.keys(TYPE_DIFF).filter(x=>!['person','svo'].includes(x));
 function buildQuestions(opts){
   const n=opts.count||20;const tenses=opts.tenses&&opts.tenses.length?opts.tenses:[...Array(12).keys()];
   const types=opts.types&&opts.types.length?opts.types:ALLTYPES;const seen=new Set();const out=[];let guard=0;
+  const propo=opts.mixDiff!==false&&!opts.final&&n<=50;
   let plan;
-  if(opts.mixDiff!==false&&n===20){const byD={e:[],m:[],h:[]};types.forEach(t=>byD[TYPE_DIFF[t]].push(t));
-    const need={e:5,m:10,h:5};plan=[];['e','m','h'].forEach(d=>{const pool=byD[d].length?byD[d]:types;for(let i=0;i<need[d];i++)plan.push(pool[i%pool.length]);});
-    // shuffle within pools for variety
+  if(propo){const byD={e:[],m:[],h:[]};types.forEach(t=>byD[TYPE_DIFF[t]].push(t));
+    const ne=Math.round(n*.25),nh=Math.round(n*.25),need={e:ne,h:nh,m:n-ne-nh};plan=[];
+    ['e','m','h'].forEach(d=>{const pool=byD[d].length?shuffle(byD[d]):types;for(let i=0;i<need[d];i++)plan.push(pool[i%pool.length]);});
     plan=shuffle(plan);
-  }else{plan=[];for(let i=0;i<n;i++)plan.push(types[i%types.length]);plan=shuffle(plan);}
-  if(n>20&&opts.mixDiff!==false){plan=[];const pool=shuffle(types);for(let i=0;i<n;i++)plan.push(pool[i%pool.length]);plan=shuffle(plan);}
+  }else{plan=[];const pool=shuffle(types);for(let i=0;i<n;i++)plan.push(pool[i%pool.length]);plan=shuffle(plan);}
   let ti=shuffle(tenses.slice());let k=0;
   for(const type of plan){let q=null,a=0;
     while(!q&&a<40){const t=ti[k%ti.length];k++;a++;try{const c=gen(type,t);if(seen.has(c.key))continue;seen.add(c.key);q=c;}catch(e){}}
     if(q)out.push(q);}
   while(out.length<n&&guard++<200){const type=pick(types),t=pick(tenses);try{const c=gen(type,t);if(!seen.has(c.key)){seen.add(c.key);out.push(c);}}catch(e){}}
-  if(opts.mixDiff!==false&&n===20){const order={e:0,m:1,h:2};out.sort((a,b)=>order[a.diff]-order[b.diff]);}
+  if(propo){const order={e:0,m:1,h:2};out.sort((a,b)=>order[a.diff]-order[b.diff]);}
   return out.slice(0,n);
 }
 const SIMPLE=[0,4,8];

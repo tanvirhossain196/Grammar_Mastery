@@ -360,5 +360,27 @@ function contractVariants(text){ // accepted contraction variants of a full sent
 }
 const FREQ_STRIP=null;
 
-G.TM_ENGINE={V,T,FORMULA,PRON,SUBJ_POOL,subj,make,norm,toks,detect,diagnose,checkSentence,CAT,CAT_BN,CAT_LESSON,spellFix,addLex,rnd,pick,shuffle,uniq,cap,beP,beS,haveP,doP,isIng,isPP,contractVariants,PRON_BN,V1S,V2S,V3S,IRREGULAR_PAST,IRREGULAR_PP};
+
+/* ---- possessive / gender-safe subject swapping ---- */
+const POSS={i:'my',we:'our',you:'your',he:'his',she:'her',it:'its',they:'their'};
+function possOf(raw){const r=String(raw),k=r.toLowerCase().replace(/\+$/,'');if(POSS[k])return POSS[k];
+  if(/\+$/.test(r)||/\b(parents|children|students|boys|farmers|guests|workers|birds|girls|friends|people)\b/.test(k))return 'their';
+  if(/\b(sister|mother|girl|woman|aunt|daughter|ayesha|sima|nadia)\b/.test(k))return 'her';
+  if(/\b(father|brother|boy|man|uncle|son|rahim|karim)\b/.test(k))return 'his';
+  return null;}
+function adaptEx(ex,newS){const o=ex.o||'',tail=ex.tail||'';const txt=o+' '+tail;
+  const dets=(txt.match(/\b(my|our|your|his|her|their|its)\b/gi)||[]).map(x=>x.toLowerCase());
+  const pron=/\b(i|we|he|she|they|you|me|him|us|them)\b/i.test(txt);
+  if(!dets.length&&!pron)return {o,tail};
+  if(pron)return null;
+  const op=possOf(ex.s),np=possOf(newS);if(!op||!np)return null;
+  if(dets.some(d=>d!==op))return null;
+  if(np==='its'&&op!=='its')return null;
+  const re=new RegExp('\\b'+op+'\\b','gi');
+  return {o:o.replace(re,np),tail:tail.replace(re,np)};}
+function makeEx(t,pol,ex,s,opts){let subject=s||ex.s,o=ex.o,tail=ex.tail;
+  if(subject!==ex.s){const a=adaptEx(ex,subject);if(a){o=a.o;tail=a.tail;}else subject=ex.s;}
+  return make(t,pol||'a',subject,ex.v,o,tail,opts);}
+
+G.TM_ENGINE={possOf,adaptEx,makeEx,V,T,FORMULA,PRON,SUBJ_POOL,subj,make,norm,toks,detect,diagnose,checkSentence,CAT,CAT_BN,CAT_LESSON,spellFix,addLex,rnd,pick,shuffle,uniq,cap,beP,beS,haveP,doP,isIng,isPP,contractVariants,PRON_BN,V1S,V2S,V3S,IRREGULAR_PAST,IRREGULAR_PP};
 })(typeof window!=='undefined'?window:globalThis);

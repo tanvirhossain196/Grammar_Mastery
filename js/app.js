@@ -56,7 +56,7 @@ let inited=false;
 function init(){if(inited){boot();return;}inited=true;
   $('#btn-theme').onclick=toggleTheme;$('#btn-dl').onclick=()=>P.downloadCenter();
   const bd=document.createElement('div');bd.id='backdrop';bd.onclick=()=>{$('#side').classList.remove('open');syncSide();};document.body.appendChild(bd);$('#btn-menu').onclick=toggleSide;window.addEventListener('resize',syncSide);
-  window.addEventListener('hashchange',route);initSearch();boot();}
+  window.addEventListener('hashchange',route);document.addEventListener('click',(e)=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey)return;const h=a.getAttribute('href');if(h&&h.length>1&&h===location.hash){e.preventDefault();route();}});initSearch();boot();}
 G.TM_APP={init,boot,chrome,toggleTheme};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })(window);

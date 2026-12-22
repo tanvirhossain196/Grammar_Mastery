@@ -13,7 +13,7 @@ const crumbs=(arr)=>{const parent=[...arr].reverse().find(a=>a[1]);const last=ar
 P.crumbs=crumbs;
 const html=(s)=>{const d=document.createElement('div');d.innerHTML=s;return d;};
 function pieces(res){const pc=[];pc.push(`<span class="piece pS">${esc(res.subject)}</span>`);if(res.aux.length)pc.push(`<span class="piece pH">${esc(res.aux.join(' '))}</span>`);pc.push(`<span class="piece pV">${esc(res.main)}</span>`);const o=[res.obj,res.tail].filter(Boolean).join(' ');if(o)pc.push(`<span class="piece pO">${esc(o.replace(/^~/,''))}</span>`);return `<div class="pieces">${pc.join('')}</div>`;}
-const mk=(t,pol,ex,s)=>E.make(t,pol||'a',s||ex.s,ex.v,ex.o,ex.tail);
+const mk=(t,pol,ex,s)=>E.makeEx(t,pol||'a',ex,s);
 /* formula pieces for cards */
 function fpieces(f){return f.split(' + ').map(p=>{const c=/^S$/.test(p)?'pS':/^O/.test(p)?'pO':/V/.test(p)&&!/have|will|be|am|do/.test(p)?'pV':(/not/.test(p)?'pN':'pH');return `<span class="piece ${c}">${esc(p)}</span>`;}).join('');}
 /* ---------- generic quiz launcher ---------- */
