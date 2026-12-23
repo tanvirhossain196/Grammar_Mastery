@@ -40,7 +40,7 @@ async function reportCard(){
   const st=ST.stats(),S=ST.S,p=S.profile||{name:'Learner'};const W=1080,H=1500;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const gr=x.createLinearGradient(0,0,W,300);gr.addColorStop(0,'#101B3D');gr.addColorStop(.6,'#2b2f8f');gr.addColorStop(1,'#7C3AED');
   x.fillStyle='#F5F7FF';x.fillRect(0,0,W,H);x.fillStyle=gr;x.fillRect(0,0,W,310);
-  x.fillStyle='#fff';x.font=`800 44px ${FF}`;x.fillText('12 Tenses Masterclass',60,92);x.font=`500 24px ${FF}`;x.fillStyle='#dfe4ff';x.fillText('Progress Report Card · অগ্রগতির প্রতিবেদন',60,132);
+  x.fillStyle='#fff';x.font=`800 44px ${FF}`;x.fillText('Ninja Grammar',60,92);x.font=`500 24px ${FF}`;x.fillStyle='#dfe4ff';x.fillText('Progress Report Card · অগ্রগতির প্রতিবেদন',60,132);
   // avatar
   const img=await loadImg(p.photo);x.save();x.beginPath();x.arc(120,222,52,0,7);x.clip();if(img){x.drawImage(img,68,170,104,104);}else{x.fillStyle='#fff';x.fillRect(68,170,104,104);x.fillStyle='#7C3AED';x.font=`800 52px ${FF}`;x.textAlign='center';x.fillText((p.name||'L')[0].toUpperCase(),120,240);x.textAlign='left';}x.restore();
   x.fillStyle='#fff';x.font=`700 40px ${FF}`;x.fillText(p.name||'Learner',200,222);x.font=`500 22px ${FF}`;x.fillStyle='#dfe4ff';x.fillText(`Level: ${ST.levelName(st)} · ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}`,200,262);
@@ -49,22 +49,28 @@ async function reportCard(){
   tiles.forEach((t,i)=>{const tx=40+i*252;x.fillStyle='#fff';rr(x,tx,340,236,120,20);x.fill();x.strokeStyle='#E1E6F5';x.lineWidth=2;x.stroke();x.fillStyle=t[2];x.font=`800 44px ${FF}`;x.fillText(String(t[1]),tx+20,404);x.fillStyle='#4B5675';x.font=`500 20px ${FF}`;x.fillText(t[0],tx+20,438);});
   x.fillStyle='#101B3D';x.font=`700 28px ${FF}`;x.fillText('Chapter completion',60,512);
   x.fillStyle='#E1E6F5';rr(x,60,528,960,22,11);x.fill();const gr2=x.createLinearGradient(60,0,1020,0);gr2.addColorStop(0,'#2563EB');gr2.addColorStop(1,'#7C3AED');x.fillStyle=gr2;if(st.completion>0){rr(x,60,528,Math.max(22,960*st.completion/100),22,11);x.fill();}x.fillStyle='#4B5675';x.font=`500 20px ${FF}`;x.fillText(st.completion+'% · exams taken: '+st.exams+' · best '+st.best+'% · average '+st.avg+'%',60,580);
+  x.fillStyle='#09695e';x.font='600 19px '+FF;x.fillText(StudyTime.line(),60,610,960);
   x.fillStyle='#101B3D';x.font=`700 28px ${FF}`;x.fillText('Performance in all 12 tenses',60,640);
   st.tense.forEach((t,i)=>{const y=670+i*44;const col=GC[E.T[t.t].grp];x.fillStyle='#101B3D';x.font=`600 20px ${FF}`;x.fillText(E.T[t.t].en,60,y+22);x.fillStyle='#E1E6F5';rr(x,380,y+6,540,18,9);x.fill();if(t.acc!=null){x.fillStyle=col;rr(x,380,y+6,Math.max(18,540*t.acc/100),18,9);x.fill();}x.fillStyle='#101B3D';x.font=`700 20px ${FF}`;x.fillText(t.acc==null?'no data':t.acc+'%',940,y+22);});
   let y=1230;x.fillStyle='#101B3D';x.font=`700 26px ${FF}`;x.fillText('Best performance',60,y);x.fillText('Weakest areas',560,y);x.font=`500 21px ${FF}`;x.fillStyle='#4B5675';
   x.fillText(st.strong?`${E.T[st.strong.t].en} (${st.strong.acc}%)`:'Answer more questions to see this.',60,y+36);
   const wk=st.weak?`${E.T[st.weak.t].en} (${st.weak.acc}%)`:'Answer more questions to see this.';wrapText(x,wk,560,y+36,460,28);
   if(st.topCat)x.fillText('Most frequent mistake: '+E.CAT[st.topCat[0]],60,y+76);
-  x.fillStyle='#101B3D';x.fillRect(0,H-110,W,110);x.fillStyle='#fff';x.font=`700 24px ${FF}`;x.fillText('12 Tenses Masterclass',60,H-58);x.font=`500 20px ${FF}`;x.fillStyle='#c8d0f5';x.fillText('Produced by MD TANVIR HOSSAIN · Learn Smart. Understand Deeply. Build Correct Sentences. Master All 12 Tenses.',60,H-26);
+  x.fillStyle='#101B3D';x.fillRect(0,H-110,W,110);x.fillStyle='#fff';x.font=`700 24px ${FF}`;x.fillText('Ninja Grammar',60,H-58);x.font=`500 20px ${FF}`;x.fillStyle='#c8d0f5';x.fillText('Produced by MD TANVIR HOSSAIN · Learn Smart. Understand Deeply. Build Correct Sentences. Master All 12 Tenses.',60,H-26);
   return c;}
 async function achievementCard(){
   try{await Promise.race([document.fonts.load("700 20px 'Hind Siliguri'"),new Promise(r=>setTimeout(r,1500))]);}catch(e){}
-  const st=ST.stats(),p=ST.S.profile||{name:'Learner'};const W=1200,H=700;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#101B3D');g.addColorStop(1,'#7C3AED');x.fillStyle=g;x.fillRect(0,0,W,H);x.strokeStyle='#F59E0B';x.lineWidth=8;rr(x,30,30,W-60,H-60,30);x.stroke();
-  x.textAlign='center';x.fillStyle='#F59E0B';x.font=`800 30px ${FF}`;x.fillText('ACHIEVEMENT · কৃতিত্ব',W/2,120);x.fillStyle='#fff';x.font=`800 64px ${FF}`;x.fillText(p.name||'Learner',W/2,230);
-  x.font=`500 30px ${FF}`;x.fillStyle='#dfe4ff';x.fillText('completed all 26 chapters of',W/2,296);x.font=`800 52px ${FF}`;x.fillStyle='#fff';x.fillText('12 Tenses Masterclass',W/2,370);
-  x.font=`600 30px ${FF}`;x.fillStyle='#6ee7b7';x.fillText(`Grand Final best score: ${st.finalBest}% · Overall accuracy: ${st.acc}%`,W/2,450);
-  x.font=`500 24px ${FF}`;x.fillStyle='#c8d0f5';x.fillText(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),W/2,520);x.fillText('Produced by MD TANVIR HOSSAIN',W/2,600);return c;}
+  const st=ST.stats(),p=ST.S.profile||{name:'Learner'};const c=Portrait.base('Course achievement','26 chapters completed',1500),x=c.getContext('2d')
+  x.textAlign='center'
+  Portrait.text(x,'★',540,490,165,'#e99b09')
+  Portrait.text(x,'CERTIFICATE OF COMPLETION',540,605,40)
+  Portrait.text(x,p.name||'Learner',540,765,75)
+  Portrait.text(x,'Completed all 26 chapters of Ninja Grammar',540,858,38)
+  Portrait.text(x,'Grand Final best score   '+st.finalBest+'%',540,1020,48)
+  Portrait.text(x,'Overall accuracy   '+st.acc+'%',540,1100,48)
+  Portrait.text(x,new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),540,1280,36)
+  Portrait.footer(x,1500)
+  return c;}
 /* ---------- PDF writer: pages are canvases (JPEG) ---------- */
 function canvasesToPdf(cs){
   const enc=new TextEncoder();const parts=[];let len=0;const offs=[];const push=(d)=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length;};
@@ -81,7 +87,7 @@ function canvasesToPdf(cs){
 async function reportPdf(){
   try{await Promise.race([document.fonts.load("700 20px 'Hind Siliguri'"),new Promise(r=>setTimeout(r,1500))]);}catch(e){}
   const first=await reportCard();const st=ST.stats(),S=ST.S;const pages=[first];
-  const mk=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1528;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1080,1528);x.fillStyle='#101B3D';x.fillRect(0,0,1080,80);x.fillStyle='#fff';x.font=`700 28px ${FF}`;x.fillText('12 Tenses Masterclass · Detailed Report',40,52);x.fillStyle='#4B5675';x.font=`500 18px ${FF}`;x.fillText('Produced by MD TANVIR HOSSAIN',40,1500);return {c,x,y:130};};
+  const mk=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1528;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1080,1528);x.fillStyle='#101B3D';x.fillRect(0,0,1080,80);x.fillStyle='#fff';x.font=`700 28px ${FF}`;x.fillText('Ninja Grammar · Detailed Report',40,52);x.fillStyle='#4B5675';x.font=`500 18px ${FF}`;x.fillText('Produced by MD TANVIR HOSSAIN',40,1500);return {c,x,y:130};};
   let pg=mk();const need=(h)=>{if(pg.y+h>1470){pages.push(pg.c);pg=mk();}};
   const H=(t)=>{need(60);pg.x.fillStyle='#2563EB';pg.x.font=`800 30px ${FF}`;pg.x.fillText(t,40,pg.y);pg.y+=44;};
   const L=(t,col,sz)=>{pg.x.font=`500 ${sz||21}px ${FF}`;pg.x.fillStyle=col||'#101B3D';const lines=Math.ceil(pg.x.measureText(t).width/990)||1;need(lines*30+4);pg.y=wrapText(pg.x,t,40,pg.y,990,30);};

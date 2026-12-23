@@ -1,4 +1,4 @@
-/* UI helpers + quiz Runner (practice mode with instant feedback; exam mode with deferred grading) */
+/* UI helpers + quiz Runner (practice mode with submit and prove; exam mode with deferred grading) */
 (function(G){
 'use strict';
 const E=G.TM_ENGINE,Q=G.TM_Q,ST=G.TM_STORE,T=E.T;
@@ -41,10 +41,19 @@ function fbHtml(fb,q,opts){
 }
 /* ---------- Runner ---------- */
 function Runner(root,cfg){
-  const exam=cfg.mode==='exam';const qs=cfg.questions;const N=qs.length;
-  const st=cfg.resume||{idx:0,resp:{},flags:{},remaining:cfg.timerSec||0,elapsed:0};
-  const proofs={};let idx=st.idx,resp=st.resp,flags=st.flags,checked=st.checked||{},recorded=st.recorded||{},remaining=st.remaining,elapsed=st.elapsed,paused=false,tick=null,done=false,fs=false;
-  const mapScore={};
+  const exam=cfg.mode==='exam';const kind=exam?'Exam':'Learn'
+  const key=Ninja.key(kind,exam?cfg.examId:cfg.src+'-'+cfg.title)
+  const saved=ST.S.pending?.[key]
+  if(!exam||cfg.examId.startsWith('custom'))history.replaceState(null,'','#continue-'+encodeURIComponent(key))
+  const qs=saved?.questions||cfg.questions,N=qs.length
+  const st=saved?.state||cfg.resume||{idx:0,resp:{},flags:{},remaining:0,elapsed:0}
+  if(saved){cfg.title=saved.title;cfg.writeOnly=saved.writeOnly}
+  const attempt=saved?.attempt||Date.now()+'-'+Math.random()
+  const pasteQuestions=[...new Set(st.pasteQuestions||[])]
+  const pasteUnknown=!!st.pasteUnknown||!!(st.pasted&&!st.pasteQuestions)
+  let submitted=!!st.submitted,pasted=!!st.pasted
+  const proofs=st.proofs||{};let idx=st.idx,resp=st.resp,flags=st.flags,checked=st.checked||{},recorded=st.recorded||{},remaining=st.remaining,elapsed=st.elapsed,paused=false,tick=null,done=false,fs=false;
+  // Responses are drafts until submitted.
   function modesFor(q){
     if(cfg.writeOnly&&(q.kind==='sentence'||q.kind==='blank'))return ['write'];
     if(q.kind==='sentence'){const m=['write','build'];if(q.tap)m.push('tap');return q.startBuild?['build','write',...(q.tap?['tap']:[])]:m;}
@@ -56,152 +65,169 @@ function Runner(root,cfg){
     if(q.kind==='free')return r.v||'';
     if(r.mode==='build')return (r.v||[]).map(ci=>q.cards[ci]).join(' ');
     return r.v==null?'':r.v;}
-  function answered(i){const q=qs[i],r=resp[i];if(!r)return false;if(q.kind==='choice')return r.v!=null;if(q.kind==='match')return (r.v||[]).some(x=>x>=0);if(r.mode==='build')return (r.v||[]).length>0;return !!(r.v&&String(r.v).trim());}
+  function answered(i){const q=qs[i],r=resp[i];if(!r)return false;if(q.kind==='choice')return r.v!=null;if(q.kind==='match')return (r.v||[]).every(x=>x>=0);if(r.mode==='build')return (r.v||[]).length>0;return !!(r.v&&String(r.v).trim());}
   function gradeAt(i){return Q.grade(qs[i],valueOf(i));}
   function startTimer(){stop();tick=setInterval(()=>{if(paused||done)return;elapsed++;if(exam&&elapsed%15===0)persist();},1000);}
   function stop(){if(tick){clearInterval(tick);tick=null;}}
   function fmt(s){s=Math.max(0,s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
   function updTimer(){}
-  function persist(){if(!exam||done||!cfg.examId)return;ST.S.paused={examId:cfg.examId,title:cfg.title,questions:qs,state:{idx,resp,flags,remaining,elapsed,checked,recorded},ts:Date.now(),timerSec:cfg.timerSec,writeOnly:!!cfg.writeOnly};ST.save();}
-  function clearPersist(){if(ST.S.paused&&ST.S.paused.examId===cfg.examId){ST.S.paused=null;ST.save();}}
+  function snapshot(){return {idx,resp,flags,checked,recorded,remaining,elapsed,submitted,pasted,pasteQuestions,pasteUnknown,proofs}}
+  function persist(){
+    if(done)return
+    Ninja.put(key,{kind,attempt,title:cfg.title,src:cfg.src,back:cfg.back,examId:cfg.examId,questions:qs,writeOnly:cfg.writeOnly,state:snapshot(),pct:Math.floor(100*(idx+(checked[idx]?1:0))/N)})
+  }
+  root.oninput=()=>{if(!done&&!submitted)persist()}
+  root.onpaste=e=>{if(!done&&!submitted&&e.target.matches('#ans-in')){if(!pasteQuestions.includes(idx+1)){
+    pasteQuestions.push(idx+1);pasted=true;persist()
+  }}}
+  root.onbeforeinput=e=>{if(e.inputType==='insertFromPaste')root.onpaste(e)}
   function render(){
     root.innerHTML='';const q=qs[idx];const wrap=h('div',{class:'qwrap'});const shell=fs?h('div',{class:'fs-overlay'},[wrap]):null;
     const head=h('div',{class:'qhead'},[h('b',{class:'en',text:`Question ${idx+1} / ${N}`}),h('span',{class:'chip',text:Q.TYPE_LABEL[q.type]||q.type}),h('span',{class:'chip',text:{e:'Easy',m:'Medium',h:'Hard'}[q.diff]}),h('span',{class:'sp'})]);
     if(exam){head.appendChild(h('button',{class:'btn ghost sm',text:fs?'⤢ Exit full screen':'⛶ Full screen',onclick:()=>{fs=!fs;try{if(fs&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!fs&&document.fullscreenElement)document.exitFullscreen();}catch(e){}render();}}));}
-    wrap.appendChild(head);if(!exam)wrap.appendChild(stepper(q));wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
+    head.dataset.mode=exam?'exam':'practice';wrap.appendChild(head);wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
     
-    const box=h('div',{class:'card qbox',style:'margin-top:14px'});
+    const box=h('div',{class:'card qbox'});
     box.appendChild(h('div',{class:'qprompt',text:q.prompt}));
-    if(q.stem)box.appendChild(h('div',{class:'qstem'+(q.stemIsBn?' bnst':''),text:q.stem+(q.type==='b2e'||q.tailClue?'':'')}));
-    if(q.type==='b2e'&&!exam)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
+    if(q.marked)box.appendChild(h("div",{class:"qstem",html:Guide.rich(q.marked)}));else if(q.stem)box.appendChild(h('div',{class:'qstem'+(q.stemIsBn?' bnst':''),text:q.stem+(q.type==='b2e'||q.tailClue?'':'')}));
+    if(q.type==='b2e'&&!exam&&q.hintTense)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
     if(q.type==='arrange'&&!exam)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
     if(q.type==='e2b'||q.type==='identify'){}
     if(q.type==='identify'&&q.bn&&checked[idx])box.appendChild(h('div',{class:'muted',text:q.bn}));
-    const area=h('div');box.appendChild(area);const fbBox=h('div');box.appendChild(fbBox);wrap.appendChild(box);
+    const area=h('div');box.appendChild(area);const fbBox=h('div');const pair=h('div',{class:'ng-pair'},[box,fbBox]);wrap.appendChild(pair)
+    fbBox.className='card answer-pane'
+    fbBox.textContent=exam?'Answers lock on submission. Review opens after the final question.':'Answer details · Submit, then select Prove It to see the explanation.'
+
     renderAnswer(q,area,fbBox);
     // controls
     const ctl=h('div',{class:'row',style:'margin-top:16px'});
-    if(exam){
-      ctl.appendChild(h('button',{class:'btn ghost',text:'← Prev',disabled:idx===0,onclick:()=>go(idx-1)}));
-      ctl.appendChild(h('button',{class:'btn ghost',text:flags[idx]?'⚑ Flagged':'⚐ Flag',onclick:()=>{flags[idx]=!flags[idx];render();}}));
-      ctl.appendChild(h('span',{class:'sp'}));
-      if(!checked[idx]&&q.kind!=='choice')ctl.appendChild(h('button',{class:'btn orange',text:'Check ✓',onclick:()=>check()}));
-      if(idx<N-1)ctl.appendChild(h('button',{class:'btn',text:'Next →',onclick:()=>go(idx+1)}));
-      ctl.appendChild(h('button',{class:'btn green',text:'Finish & see result ✓',onclick:askSubmit}));
-      wrap.appendChild(ctl);
-      const grid=h('div',{class:'navgrid',role:'group','aria-label':'Question navigator'});for(let i=0;i<N;i++){grid.appendChild(h('button',{class:(checked[i]?(checked[i].correct?'ok ':checked[i].partial?'part ':'no '):(answered(i)?'ans ':''))+(i===idx?'cur ':'')+(flags[i]?'flag':''),text:String(i+1),'aria-label':'Go to question '+(i+1),onclick:()=>go(i)}));}wrap.appendChild(h('div',{class:'muted small',style:'margin-top:14px',text:`Checked ${Object.values(checked).filter(Boolean).length} of ${N} · 🟢 correct · 🟡 partly · 🔴 wrong · orange border = flagged`}));wrap.appendChild(grid);
-    }else{wrap.appendChild(ctl);ctl.id='pctl';}
+    box.appendChild(ctl)
+    const button=(text,onclick)=>ctl.appendChild(h('button',{class:'btn',text,onclick}))
+    if(exam)button(idx+1===N?'Submit & finish':'Submit & next',check)
+    else if(checked[idx])button(idx+1===N?'Finish':'Next →',next).disabled=!!proofs[idx]&&!proofs[idx].done
+    else if(submitted)button('Prove It',prove)
+    else button('Submit answer',check)
+    persist()
     root.appendChild(shell||wrap);
     if(!checked[idx]){const fi=root.querySelector('#ans-in');if(fi&&innerWidth>700)setTimeout(()=>fi.focus({preventScroll:true}),30);}
-    if(!exam)practiceControls(q,ctl,fbBox);
+    
     if(checked[idx])showFb(q,fbBox);
     if(!exam&&checked[idx]&&checked[idx].correct)proofPanel(q,fbBox);
   }
-  function go(i){if(i<0||i>=N)return;idx=i;if(exam)persist();render();window.scrollTo(0,0);}
+  
   function setR(v,mode,rerender){resp[idx]=Object.assign({mode:(resp[idx]&&resp[idx].mode)||mode},{v});if(mode)resp[idx].mode=mode;}
   function renderAnswer(q,area,fbBox){
-    const lock=!!checked[idx];
+    const lock=submitted||!!checked[idx];
     if(q.kind==='choice'){
       const tok=q.tokenMode;const box=h('div',{class:'opts'+(tok?' inline':'')});
-      q.options.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(tok?' tok':'')+(r&&r.v===i?' sel':''),onclick:()=>{if(lock)return;setR(i,'tap');check(true);}},[tok?null:h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
-        if(lock){if(i===q.answer)b.classList.add('ok');else if(r&&r.v===i)b.classList.add('no');b.disabled=true;}box.appendChild(b);});
+      q.options.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(tok?' tok':'')+(r&&r.v===i?' sel':''),onclick:()=>{if(lock)return;setR(i,'tap');render();}},[tok?null:h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
+        if(lock)b.disabled=true;if(checked[idx]){if(i===q.answer)b.classList.add('ok');else if(r&&r.v===i)b.classList.add('no');b.disabled=true;}box.appendChild(b);});
       area.appendChild(box);return;}
     if(q.kind==='match'){
       const r=resp[idx]||{v:q.pairs.map(()=>-1)};const v=r.v;
-      q.pairs.forEach((p,i)=>{const sel=h('select',{'aria-label':'Match '+p.l,disabled:lock,onchange:e=>{const nv=(resp[idx]&&resp[idx].v||q.pairs.map(()=>-1)).slice();nv[i]=+e.target.value;resp[idx]={v:nv};if(exam)persistSoft();}},[h('option',{value:'-1',text:'— choose —'}),...q.rightOrder.map((ri,k)=>h('option',{value:String(k),text:q.pairs[ri].r,selected:v[i]===k}))]);
+      q.pairs.forEach((p,i)=>{const sel=h('select',{'aria-label':'Match '+p.l,disabled:lock,onchange:e=>{const nv=(resp[idx]&&resp[idx].v||q.pairs.map(()=>-1)).slice();nv[i]=+e.target.value;resp[idx]={v:nv};persist();}},[h('option',{value:'-1',text:'— choose —'}),...q.rightOrder.map((ri,k)=>h('option',{value:String(k),text:q.pairs[ri].r,selected:v[i]===k}))]);
         area.appendChild(h('div',{class:'match-row'},[h('div',{class:'en',style:'font-weight:700',text:p.l}),sel]));});return;}
     if(q.kind==='free'){
-      const ta=h('textarea',{id:'ans-in',placeholder:'Write your English sentence here…',disabled:lock,'aria-label':'Your answer',oninput:e=>{resp[idx]={v:e.target.value,mode:'write'};}});ta.value=(resp[idx]&&resp[idx].v)||'';area.appendChild(ta);return;}
+      if(q.freeLab)area.appendChild(h('select',{'aria-label':'Intended tense',disabled:lock,onchange:e=>{q.t=+e.target.value;persist()}},T.map((t,i)=>h('option',{value:String(i),selected:q.t===i,text:t.en}))))
+      const ta=h('textarea',{id:'ans-in',placeholder:q.bnWrite?'বাংলায় লিখুন…':'Write your English sentence here…',disabled:lock,'aria-label':'Your answer',oninput:e=>{resp[idx]={v:e.target.value,mode:'write'};}});ta.value=(resp[idx]&&resp[idx].v)||'';area.appendChild(ta);return;}
     // blank & sentence
     const modes=modesFor(q);let mode=(resp[idx]&&resp[idx].mode)||modes[0];if(!modes.includes(mode))mode=modes[0];
     if(modes.length>1&&!lock){const mb=h('div',{class:'modes',role:'tablist'});const L={tap:'👆 Tap & Select',write:'✍ Write',build:'🧩 Build'};modes.forEach(m=>mb.appendChild(h('button',{class:m===mode?'on':'',text:L[m],role:'tab',onclick:()=>{resp[idx]={mode:m,v:m==='build'?[]:''};render();}})));area.appendChild(mb);}
     if(mode==='tap'){
       const opts=q.kind==='blank'?q.options:q.tap;const box=h('div',{class:'opts'});
-      opts.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(r&&r.mode==='tap'&&r.v===o?' sel':''),onclick:()=>{if(lock)return;resp[idx]={mode:'tap',v:o};check(true);}},[h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
-        if(lock){const fbk=checked[idx];if(q.kind==='blank'?E.norm(o)===E.norm(q.blankAns):(q.accepted.map(E.norm).includes(E.norm(o))))b.classList.add('ok');else if(r&&r.v===o)b.classList.add('no');b.disabled=true;}box.appendChild(b);});area.appendChild(box);
+      opts.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(r&&r.mode==='tap'&&r.v===o?' sel':''),onclick:()=>{if(lock)return;resp[idx]={mode:'tap',v:o};render();}},[h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
+        if(lock)b.disabled=true;if(checked[idx]){const fbk=checked[idx];if(q.kind==='blank'?E.norm(o)===E.norm(q.blankAns):(q.accepted.map(E.norm).includes(E.norm(o))))b.classList.add('ok');else if(r&&r.v===o)b.classList.add('no');b.disabled=true;}box.appendChild(b);});area.appendChild(box);
       resp[idx]=resp[idx]||{mode:'tap',v:null};return;}
     if(mode==='write'){
       const inp=q.kind==='blank'&&q.type!=='complete'?h('input',{type:'text',id:'ans-in',autocomplete:'off',autocapitalize:'off',spellcheck:'false',placeholder:'Type the missing word(s)…',disabled:lock,'aria-label':'Your answer'}):h('textarea',{id:'ans-in',placeholder:q.type==='b2e'?'Type your English sentence… (আপনার ইংরেজি বাক্য লিখুন)':'Type your answer…',disabled:lock,'aria-label':'Your answer',style:'min-height:90px'});
-      inp.value=(resp[idx]&&resp[idx].mode==='write'&&resp[idx].v)||'';inp.addEventListener('input',e=>{resp[idx]={mode:'write',v:e.target.value};if(exam)persistSoft();});
-      inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!checked[idx])check();else if(exam)go(idx+1);else next();}});area.appendChild(inp);resp[idx]=resp[idx]||{mode:'write',v:''};if(!resp[idx].mode)resp[idx].mode='write';return;}
+      inp.value=(resp[idx]&&resp[idx].mode==='write'&&resp[idx].v)||'';inp.addEventListener('input',e=>{resp[idx]={mode:'write',v:e.target.value};persist();});
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!submitted)check();}});area.appendChild(inp);resp[idx]=resp[idx]||{mode:'write',v:''};if(!resp[idx].mode)resp[idx].mode='write';return;}
     if(mode==='build'){
       const r=(resp[idx]&&resp[idx].mode==='build'&&resp[idx])||{mode:'build',v:[]};resp[idx]=r;
       const slot=h('div',{class:'slot','aria-label':'Your sentence'});const pool=h('div',{class:'opts inline'});
       const paint=()=>{slot.innerHTML='';pool.innerHTML='';if(!r.v.length)slot.appendChild(h('span',{class:'muted small',text:'Tap the word cards below to build your sentence…'}));
-        r.v.forEach((ci,k)=>slot.appendChild(h('button',{class:'cardw in',text:q.cards[ci],'aria-label':'Remove '+q.cards[ci],onclick:()=>{if(lock)return;r.v.splice(k,1);paint();}})));
-        q.cards.forEach((c,ci)=>pool.appendChild(h('button',{class:'cardw'+(r.v.includes(ci)?' used':''),text:c,disabled:lock,onclick:()=>{if(lock)return;r.v.push(ci);paint();}})));};
-      paint();area.appendChild(slot);area.appendChild(pool);if(!lock)area.appendChild(h('button',{class:'btn ghost sm',style:'margin-top:10px',text:'↺ Clear',onclick:()=>{r.v.length=0;paint();}}));
+        r.v.forEach((ci,k)=>slot.appendChild(h('button',{class:'cardw in',text:q.cards[ci],'aria-label':'Remove '+q.cards[ci],onclick:()=>{if(lock)return;r.v.splice(k,1);paint();persist();}})));
+        q.cards.forEach((c,ci)=>pool.appendChild(h('button',{class:'cardw'+(r.v.includes(ci)?' used':''),text:c,disabled:lock,onclick:()=>{if(lock)return;r.v.push(ci);paint();persist();}})));};
+      paint();area.appendChild(slot);area.appendChild(pool);if(!lock)area.appendChild(h('button',{class:'btn ghost sm',style:'margin-top:10px',text:'↺ Clear',onclick:()=>{r.v.length=0;paint();persist();}}));
       if(q.kind==='blank'&&q.type==='fill'){/* single card select */}
     }
   }
-  function persistSoft(){}
-  function practiceControls(q,ctl,fbBox){
-    ctl.innerHTML='';
-    if(!checked[idx]){if(q.kind!=='choice'||false)ctl.appendChild(h('button',{class:'btn',text:'Check ✓',onclick:()=>check()}));
-      else ctl.appendChild(h('span',{class:'muted small',text:'Tap an option to check instantly.'}));
-      ctl.appendChild(h('button',{class:'btn ghost',text:'Skip →',onclick:()=>{checked[idx]=null;next();}}));}
-    else{const fb=checked[idx];
-      if(!fb.correct){ctl.appendChild(h('button',{class:'btn orange',text:'↻ Try again',onclick:()=>{delete checked[idx];delete resp[idx];render();}}));
-        ctl.appendChild(h('button',{class:'btn purple',text:'Similar question ➜',onclick:()=>{const s=Q.similarOf(q);if(s){qs.splice(idx+1,0,s);N_inc();next();}}}));}
-      ctl.appendChild(h('span',{class:'sp'}));ctl.appendChild(h('button',{class:'btn',text:idx<N-1?'Next →':'Finish ✓',onclick:next}));}
+  function check(){
+    if(done||submitted)return
+    if(!answered(idx))return toast('Please answer first · আগে উত্তর দিন')
+    if(exam){
+      idx++
+      if(idx===N)return finish()
+      render();window.scrollTo(0,0)
+    }else{submitted=true;render()}
   }
-  function N_inc(){}
-  function check(instant){
-    const q=qs[idx];if(!answered(idx)&&!instant){toast('Please answer first (আগে উত্তর দিন)');return;}
-    const fb=gradeAt(idx);checked[idx]=fb;
-    if(!recorded[idx]){recorded[idx]=1;ST.record(q,fb,exam?'exam':cfg.src,cfg.title);}
-    if(exam)persist();render();setTimeout(()=>{const f=root.querySelector('.fb');if(f)f.scrollIntoView({block:'nearest',behavior:'smooth'});},60);
-  }
-  function stepper(q){
-    const fb=checked[idx],pr=proofs[idx];
-    const a=!fb?'now':fb.correct?'ok':'no';
-    const p=!fb||!fb.correct?'wait':pr?(pr.ok?'ok':'no'):'now';
-    const u=!fb?'wait':!fb.correct?'no':pr?(pr.ok?'ok':'lucky'):'wait';
-    const st=(c,n,t)=>`<span class="stp ${c}"><i>${c==='ok'?'✓':c==='no'?'✗':c==='lucky'?'🍀':n}</i>${t}</span>`;
-    return h('div',{class:'stepper',html:st(a,1,'Answer')+'<b>›</b>'+st(p,2,'Prove')+'<b>›</b>'+st(u,3,u==='lucky'?'Lucky guess?':'Understood')});
+  function prove(){
+    if(done||exam||!submitted||checked[idx])return
+    const fb=checked[idx]=gradeAt(idx)
+    ST.record(qs[idx],fb,cfg.src,cfg.title)
+    recorded[idx]=1
+    render()
+    if(innerWidth<=760)root.querySelector(".answer-pane").scrollIntoView({block:"nearest"})
   }
   function proofPanel(q,box){
     if(!q.res||!Q.proofOf)return;
-    if(!q._proof)q._proof=Q.proofOf(q.res);const pf=q._proof;if(!pf)return;
+    if(!q._proof){q._proof=Q.proofOf(q.res);persist()}const pf=q._proof;if(!pf)return;
     const pr=proofs[idx];const el=h('div',{class:'proof'});
     if(!pr&&!el._open){
-      const open=h('button',{class:'btn purple',text:'🔬 Prove it — কেন এটাই সঠিক?',onclick:()=>{proofs[idx]={open:true};render();}});
+      const open=h('button',{class:'btn purple',text:'Extra challenge · কেন এটাই সঠিক?',onclick:()=>{proofs[idx]={open:true};render();}});
       if(!(proofs[idx]&&proofs[idx].open)){el.appendChild(open);el.appendChild(h('span',{class:'muted small',text:' ঐচ্ছিক — আন্দাজে নাকি বুঝে সঠিক করেছো, যাচাই করো'}));box.appendChild(el);return;}
     }
     el.appendChild(h('div',{class:'qprompt',text:'🔬 '+pf.prompt}));
     const ob=h('div',{class:'opts'});
-    pf.options.forEach((o,i)=>{const b=h('button',{class:'opt'+(pr&&pr.done?(i===pf.answer?' right':(pr.pick===i?' wrong':'')):''),disabled:!!(pr&&pr.done),onclick:()=>{const ok=i===pf.answer;proofs[idx]={done:true,ok,pick:i};ST.S.proof=ST.S.proof||{ok:0,guess:0};if(ok)ST.S.proof.ok++;else ST.S.proof.guess++;ST.save();render();}},[h('span',{class:'ol',text:'ABCD'[i]}),h('span',{text:o})]);ob.appendChild(b);});
-    el.appendChild(ob);
+    pf.options.forEach((o,i)=>{
+      const cls=pr?.done?(i===pf.answer?' right':pr.pick===i?' wrong':''):pr?.pick===i?' sel':''
+      ob.appendChild(h('button',{class:'opt'+cls,text:o,disabled:pr?.pick!=null,onclick:()=>{proofs[idx]={open:true,pick:i};render()}}))
+    })
+    el.appendChild(ob)
+    if(pr?.pick!=null&&!pr.done)el.appendChild(h('button',{class:'btn',text:'Prove It',onclick:()=>{
+      if(pr.done)return
+      pr.done=true;pr.ok=pr.pick===pf.answer
+      const stats=ST.S.proof??={ok:0,guess:0}
+      stats[pr.ok?'ok':'guess']++
+      render()
+    }}))
     if(pr&&pr.done)el.appendChild(h('div',{class:'fb '+(pr.ok?'':'bad'),html:pr.ok?'<h4>✅ প্রমাণিত! তুমি বুঝেই উত্তর দিয়েছো।</h4>':'<h4>🍀 উত্তর সঠিক ছিল, কিন্তু কারণ মেলেনি — সম্ভবত আন্দাজ।</h4><div>সঠিক কারণ: <b>'+esc(pf.options[pf.answer])+'</b>। উপরের “নিয়ম অনুযায়ী ব্যাখ্যা” আরেকবার পড়ো।</div>'}));
     box.appendChild(el);
   }
   function showFb(q,box){const fb=checked[idx];if(!fb)return;box.innerHTML=fbHtml(fb,q);
     if(!fb.correct&&q.type==='buildformula'){}
   }
-  function next(){if(idx<qs.length-1){idx++;render();window.scrollTo(0,0);}else finish(false);}
-  async function askSubmit(){const un=Array.from({length:N},(_,i)=>i).filter(i=>!answered(i)).length;const ok=await confirmBox(`Finish the test now?${un?` <b>${un}</b> question(s) are unanswered and will score 0.`:''}`,'Finish','Keep going');if(ok)finish(false);}
+  function next(){
+    if(exam||done||!checked[idx])return
+    if(idx+1===N)return finish()
+    submitted=false;idx++;render();window.scrollTo(0,0)
+  }
   function finish(auto){
     if(done)return;done=true;stop();
     if(exam){
       const details=[];let score=0;
       qs.forEach((q,i)=>{const fb=answered(i)?gradeAt(i):Q.grade(q,q.kind==='match'?[]:(q.kind==='choice'?null:''));if(!answered(i)){fb.yours='(উত্তর দেওয়া হয়নি)';fb.correct=false;fb.score=0;fb.partial=false;fb.result='Unanswered';}
         score+=fb.score;if(!recorded[i])ST.record(q,fb,'exam',cfg.title);details.push({type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb.yours,answer:fb.answer,score:fb.score,correct:!!fb.correct,partial:!!fb.partial,why:fb.why,bn:fb.bn||'',rule:fb.rule||'',cat:fb.cat||'',remember:fb.remember||[],blocks:fb.blocks||null,matchRows:fb.matchRows||null,result:fb.result,tip:fb.tip||null,catBn:fb.catBn||'',catEn:fb.catEn||''});});
-      const rec={id:cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
-      ST.S.exams.push(rec);if(ST.S.exams.length>60)ST.S.exams.shift();clearPersist();ST.save();ST.flush();
+      const rec={attempt,questions:qs,state:snapshot(),pasted,pasteQuestions,pasteUnknown,id:cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
+      ST.S.exams.push(rec);ST.S.paused=null;Ninja.complete(key,rec);ST.save();ST.flush();
       if(fs){try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}}
       cfg.onFinish&&cfg.onFinish(rec);
     }else{
       let sc=0,cor=0;qs.forEach((q,i)=>{const f=checked[i];if(f){sc+=f.score;if(f.correct)cor++;}});
-      cfg.onFinish&&cfg.onFinish({score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs,proof:{understood:Object.values(proofs).filter(x=>x.done&&x.ok).length,lucky:Object.values(proofs).filter(x=>x.done&&!x.ok).length}});
+      history.replaceState(null,"",cfg.back||"#practice")
+      const result={pasted,pasteQuestions,pasteUnknown,score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs,proof:null}
+      Ninja.complete(key,{...result,ts:Date.now(),state:snapshot()})
+      cfg.onFinish?.(result)
     }
   }
-  function kd(e){if(done||paused)return;const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;const q=qs[idx];
-    if(q.kind==='choice'&&/^[1-8]$/.test(e.key)&&+e.key<=q.options.length&&!(checked[idx])){setR(+e.key-1,'tap');check(true);}
-    else if(e.key==='ArrowRight'&&exam)go(idx+1);else if(e.key==='ArrowLeft'&&exam)go(idx-1);
-    else if(e.key==='Enter'&&checked[idx]){e.preventDefault();if(exam){if(idx<N-1)go(idx+1);}else next();}}
+  function kd(e){
+    if(done||submitted||e.repeat||e.target.closest('input,textarea,select,button,.modal-bg'))return
+    const q=qs[idx]
+    if(q.kind==='choice'&&/^[1-8]$/.test(e.key)&&+e.key<=q.options.length){setR(+e.key-1,'tap');render()}
+  }
   document.addEventListener('keydown',kd);
   const fsc=()=>{if(fs&&!document.fullscreenElement&&!done){fs=false;render();}};document.addEventListener('fullscreenchange',fsc);
-  render();startTimer();
+  render();startTimer();StudyTime.tick();
   return {destroy(){stop();done=true;document.removeEventListener('keydown',kd);document.removeEventListener('fullscreenchange',fsc);},persist};
 }
 G.TM_UI={whyHtml,wrongNote,h,esc,toast,modal,confirmBox,fbHtml,Runner};

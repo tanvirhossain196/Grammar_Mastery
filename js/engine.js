@@ -1,4 +1,4 @@
-/* 12 Tenses Masterclass — grammar engine: verbs, sentence generator, tense detector, answer checker */
+/* Ninja Grammar — grammar engine: verbs, sentence generator, tense detector, answer checker */
 (function(G){
 'use strict';
 const VERB_SRC=`go|goes|went|gone|going|যাওয়া
@@ -251,6 +251,7 @@ Object.values(V).forEach(v=>[v.v1,v.s,v.v2,v.v3,v.ing].forEach(x=>LEX.add(x)));
 function addLex(txt){norm(txt).split(' ').forEach(w=>LEX.add(w));}
 function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;const d=[];for(let i=0;i<=m;i++){d[i]=[i];}for(let j=0;j<=n;j++)d[0][j]=j;
  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
+addLex('right now at the moment currently at present football soccer pitch field dinner');
 function spellFix(word){ // returns suggestion or null
   if(LEX.has(word)||/^\d+$/.test(word)||word.length<3)return null;
   let best=null,bd=9;for(const x of LEX){if(Math.abs(x.length-word.length)>1)continue;const d=lev(word,x);if(d<bd){bd=d;best=x;}}

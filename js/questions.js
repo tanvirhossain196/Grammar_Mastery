@@ -304,7 +304,46 @@ function gen(type,t,tries){tries=tries||0;try{const q=G_[type](t);q.pdfFree=unde
 function lessonTipFor(cat,t){return {cat,lesson:E.CAT_LESSON[cat],tense:t};}
 function finalizeFeedback(q,fb){fb.type=q.type;fb.t=q.t;if(q.res&&!fb.blocks){fb.blocks=whyBlocks(q.res);}fb.catBn=fb.cat?E.CAT_BN[fb.cat]:'';fb.catEn=fb.cat?E.CAT[fb.cat]:'';fb.tip=fb.cat?lessonTipFor(fb.cat,q.t):null;return fb;}
 const GOOD=['Excellent!','Correct Answer!','Well Done!','Perfect!'];
+function translate(q,resp){
+  const normal=x=>E.norm(x)
+    .replace(/\b(?:right now|at the moment|at present|currently)\b/g,'now')
+    .replace(/\b(play(?:s|ed|ing)?)(?: (football|soccer|cricket))? (?:on|in) the (?:field|pitch)\b/g,(_,v,s)=>v+(s?' '+s:'')+' in the field')
+    .replace(/\bsoccer\b/g,'football')
+    .replace(/\b(each day|every single day)\b/g,'every day').replace(/\beach (morning|evening|night|week)\b/g,'every $1').replace(/\b(centre|colour|favourite|travelling|practise)\b/g,x=>({centre:'center',colour:'color',favourite:'favorite',travelling:'traveling',practise:'practice'})[x])
+  const variants=q.accepted.map(normal)
+  const neutral=/(^|\s)(সে|তিনি)(\s|$)/.test(q.stem)&&!/(মেয়ে|ছেলে|বোন|ভাই|নারী|পুরুষ)/.test(q.stem)
+  if(neutral)for(const a of variants.slice()){
+    const swap=a.replace(/\b(he|she)\b/,x=>x==='he'?'she':'he')
+    variants.push(swap.replace(/\b(his|her|himself|herself)\b/g,x=>({his:'her',her:'his',himself:'herself',herself:'himself'})[x]))
+  }
+  for(const a of variants.slice()){
+    const m=a.match(/^(.+) (every (?:day|morning|evening|night|week)|yesterday|tomorrow|today|now|last (?:week|night|year))$/)
+    if(m)variants.push(m[2]+' '+m[1])
+  }
+  for(const a of variants.slice()){
+    const m=a.match(/^(.+?\b(?:is|am|are|was|were)(?: not)?) (.+) now$/)
+    if(m)variants.push(m[1]+' now '+m[2])
+  }
+  return E.checkSentence(normal(resp||''),variants,q.t,{strict:true})
+}
 function grade(q,resp){
+  if(q.guide!=null)return Guide.grade(q,resp)
+  if(q.freeLab||q.bnWrite){
+    const normBn=x=>x.normalize('NFC').replace(/[।.!?,]/g,'').trim().replace(/\s+/g,' ').replace(/^ও /,'সে ').replace(/প্রত্যেক দিন/g,'প্রতিদিন').replace(/প্রতি দিন/g,'প্রতিদিন')
+    const det=q.freeLab?E.detect(resp):null
+    const issues=q.freeLab?G.TM_PAGES.quickIssues(resp,det>=0?det:q.t):[]
+    const correct=q.freeLab?det===q.t&&!issues.length&&E.toks(resp).length>=2:normBn(resp)===normBn(q.bn)
+    const why=(q.freeLab?('Detected tense · '+(T[det]?.en||'Unknown')+' '+issues.map(x=>x.bn).join(' ')):q.stem)+' · '+T[q.t].en+' · '+D.TM[q.t].rationale
+    return finalizeFeedback(q,{correct,score:+correct,yours:resp,answer:q.freeLab?(correct?resp:F[q.t].a):q.bn,correctLabel:'Correct',result:correct?'Correct':'Wrong',why,rule:F[q.t].a,cat:'trans'})
+  }
+  if(q.book){
+    const correct=G.TM_PAGES.checkBlank(q.stem,resp||'',q.book)
+    return finalizeFeedback(q,{correct,score:+correct,yours:resp,answer:q.book,correctLabel:'Correct',result:correct?'Correct':'Wrong',why:T[q.t].en+' · '+D.TM[q.t].rationale,rule:F[q.t].a})
+  }
+  if(q.lab){
+    const c=translate(q,resp),t=q.t
+    return finalizeFeedback(q,{correct:c.correct,score:+c.correct,yours:resp,answer:q.accepted[0],correctLabel:'Correct',result:c.correct?'Correct':'Wrong',why:c.issues.map(x=>x.bn).join(' ')+' '+(D.TM[t]?.rationale||q.stem),rule:F[t]?.[q.pol||'a'],cat:c.issues[0]?.cat})
+  }
   const res=q.res;let score=0,fb={};
   const bnOf=()=>q.bn||(q.res&&D.EX[q.res.t].find(e=>e.verb===undefined&&false))||'';
   if(q.kind==='choice'){const ok=resp===q.answer;score=ok?1:0;
@@ -322,7 +361,7 @@ function grade(q,resp){
     if(!ok&&q.type==='fill'){fb.cat=q.cat==='aux'?(['am','is','are','was','were','have','has'].includes(q.blankAns)?'agree':'aux'):'verbform';}
     if(!ok&&q.type==='complete'){const c=E.checkSentence((q.stem.replace(/\s*_+/,'')+' '+(txt||'')).trim()+'.',acceptedFor(res),res.t);score=c.score*0.5>0?c.score:0;fb.score=score;fb.issues=c.issues;fb.cat=c.issues[0]?c.issues[0].cat:'verbform';fb.partial=score>0;if(c.correct){fb.correct=true;fb.score=1;score=1;}}
   } else if(q.kind==='sentence'){
-    const c=E.checkSentence(resp||'',q.accepted,res.t);score=c.score;
+    const c=q.type==='b2e'?translate(q,resp):E.checkSentence(resp||'',q.accepted,res.t,{strict:true});score=c.score;
     const first=c.issues[0];
     fb={correct:c.correct,partial:c.partial&&!c.correct,score,yours:resp||'(কিছু লেখা হয়নি)',answer:q.answerText,cat:c.correct?null:(first?first.cat:q.cat),issues:c.issues,bn:q.bn||'',why:c.correct?(c.alt?'আপনার বাক্যটি ব্যাকরণগতভাবে সঠিক এবং বিকল্প শব্দবিন্যাস হিসেবে গ্রহণযোগ্য। ':'')+whyText(res):(c.issues.map(i=>i.bn).join(' ')+' '+whyText(res)),rule:res.formula,remember:rememberPair(res),detT:c.detT};
     if(!c.correct&&q.type==='b2e'&&c.detT!=null&&c.detT!==res.t&&!first)fb.cat='tense';
@@ -337,13 +376,13 @@ function grade(q,resp){
     const hasVerb=w.some(x=>{const v=V[q.hint.vk];return [v.v1,v.s,v.v2,v.v3,v.ing].includes(x);});
     const hasSubj=w.includes(q.hint.s.toLowerCase());
     const serious=iss.filter(i=>i.cat!=='spell');const okT=det===q.t&&w.length>=2;
-    if(okT&&!serious.length&&!iss.length&&hasVerb)score=1;else if(okT&&hasVerb&&serious.length<=1)score=.5;else if(okT&&w.length>=2)score=.25;else score=0;
+    if(okT&&!serious.length&&!iss.length&&hasSubj&&hasVerb)score=1;else if(okT&&hasVerb&&serious.length<=1)score=.5;else if(okT&&w.length>=2)score=.25;else score=0;
     if(iss.some(i=>i.cat==='spell')&&score===1)score=.75;
     const bd=txt?E.diagnose(txt,q.t):[];
     fb={correct:score===1,partial:score>0&&score<1,score,yours:txt||'(কিছু লেখা হয়নি)',answer:q.res.text+' (আদর্শ উদাহরণ)',cat:okT?(serious[0]?serious[0].cat:null):'tense',issues:iss,
       why:(txt?`আপনার বাক্যটি ${det!=null?T[det].en:'অজানা'} Tense হিসেবে শনাক্ত হয়েছে।`:'')+(okT?'':` কিন্তু প্রয়োজন ছিল ${T[q.t].en}। সূত্র: ${F[q.t].a}।`)+' '+iss.map(i=>i.bn).join(' ')+(hasVerb?'':` প্রশ্নে দেওয়া Verb “${V[q.hint.vk].v1}” ব্যবহার করা হয়নি।`)+(hasSubj?'':' প্রশ্নে দেওয়া Subject ব্যবহার করুন।'),rule:F[q.t].a,remember:rememberPair(q.res)};
   }
-  fb.correctLabel=fb.correct?pick(GOOD):'Incorrect.';
+  fb.partial=false;fb.score=+!!fb.correct;fb.correctLabel=fb.correct?'Correct':'Wrong';
   fb.result=fb.correct?'Correct':(fb.partial?'Partially correct':'Incorrect');
   if(!fb.cat&&!fb.correct)fb.cat='tense';
   return finalizeFeedback(q,fb);

@@ -17,39 +17,39 @@ const mk=(t,pol,ex,s)=>E.makeEx(t,pol||'a',ex,s);
 /* formula pieces for cards */
 function fpieces(f){return f.split(' + ').map(p=>{const c=/^S$/.test(p)?'pS':/^O/.test(p)?'pO':/V/.test(p)&&!/have|will|be|am|do/.test(p)?'pV':(/not/.test(p)?'pN':'pH');return `<span class="piece ${c}">${esc(p)}</span>`;}).join('');}
 /* ---------- generic quiz launcher ---------- */
-function launch(title,questions,opts){opts=opts||{};
+function launch(title,questions,opts){opts=opts||{};Ninja.leave();
   const m=setPage(html(`${opts.crumbs?crumbs(opts.crumbs):''}<h2 style="margin-top:0">${esc(title)}</h2><div id="qroot"></div>`));
   const root=m.querySelector('#qroot');
-  activeRunner=Runner(root,{questions,mode:'practice',src:opts.src||'practice',title,onFinish:(r)=>{
+  activeRunner=Runner(root,{questions,mode:'practice',src:opts.src||'practice',back:opts.back,title,onFinish:(r)=>{
     root.innerHTML='';const bad=r.qs.filter((q,i)=>r.checked[i]&&!r.checked[i].correct).length;
-    const box=h('div',{class:'qwrap'},[h('div',{class:'card',style:'text-align:center'},[h('div',{class:'score',text:r.pct+'%'}),h('p',{class:'en',text:`${Math.round(r.score*10)/10} / ${r.max} marks · ${r.correct} fully correct`}),(r.proof&&(r.proof.understood||r.proof.lucky)?h('p',{class:'muted',text:`🔬 Prove: ${r.proof.understood}টি বুঝে সঠিক · ${r.proof.lucky}টি সম্ভাব্য আন্দাজ`}):null),h('p',{text:r.pct>=80?'🎉 চমৎকার! আপনি পাস স্কোর (৮০%) পেরিয়েছেন।':'আরেকবার চেষ্টা করুন—ভুলগুলো “My Mistakes” পেজে সংরক্ষিত আছে।'}),
-      h('div',{class:'row',style:'justify-content:center'},[h('button',{class:'btn',text:'↻ New round',onclick:()=>opts.again&&opts.again()}),h('button',{class:'btn ghost',text:'⬇ Result image',onclick:()=>P.saveResultImage(P.recFromPractice(title,r))}),h('a',{class:'btn ghost',href:opts.back||'#practice',text:'← Back'}),bad?h('a',{class:'btn orange',href:'#mistakes',text:`Review ${bad} mistake(s)`}):null])])]);root.appendChild(box);ST.flush();if(opts.after)opts.after(r);refreshChrome();}});
+    const box=h('div',{class:'qwrap'},[h('div',{class:'card',style:'text-align:center'},[h('div',{class:'score',text:r.pct+'%'}),h('p',{class:'en',text:`${Math.round(r.score*10)/10} / ${r.max} marks · ${r.correct} correct · ${bad} wrong`}),(r.proof&&(r.proof.understood||r.proof.lucky)?h('p',{class:'muted',text:`🔬 Prove: ${r.proof.understood}টি বুঝে সঠিক · ${r.proof.lucky}টি সম্ভাব্য আন্দাজ`}):null),h('p',{text:r.pct>=80?'🎉 চমৎকার! আপনি পাস স্কোর (৮০%) পেরিয়েছেন।':'আরেকবার চেষ্টা করুন—ভুলগুলো “My Mistakes” পেজে সংরক্ষিত আছে।'}),
+      h('div',{class:'row',style:'justify-content:center'},[h('button',{class:'btn',text:'↻ New round',onclick:()=>opts.again?opts.again():launch(title,questions,opts)}),h('button',{class:'btn ghost',text:'⬇ Result image',onclick:()=>P.saveResultImage(P.recFromPractice(title,r))}),h('a',{class:'btn ghost',href:opts.back||'#practice',text:'← Back'}),bad?h('a',{class:'btn orange',href:'#mistakes',text:`Review ${bad} mistake(s)`}):null])])]);root.appendChild(box);box.querySelector('.score').nextElementSibling.insertAdjacentHTML('afterend',PasteReport.panel(r,r.qs));ST.flush();if(opts.after)opts.after(r);refreshChrome();}});
 }
 P.launch=launch;
 P.recFromPractice=function(title,r){const details=r.qs.map((q,i)=>{const fb=r.checked[i];return {type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb?fb.yours:'(skipped)',answer:fb?fb.answer:'',score:fb?fb.score:0,correct:!!(fb&&fb.correct),partial:!!(fb&&fb.partial),cat:(fb&&fb.cat)||''};});
-  return {id:'practice',title,ts:Date.now(),score:Math.round(r.score*100)/100,max:r.max,pct:r.pct,details};};
+  return {pasted:r.pasted,pasteQuestions:r.pasteQuestions,pasteUnknown:r.pasteUnknown,id:'practice',title,ts:Date.now(),score:Math.round(r.score*100)/100,max:r.max,pct:r.pct,details};};
 function refreshChrome(){const st=ST.stats();const e=document.getElementById('top-streak');if(e)e.textContent='🔥 '+st.streak;}
 P.refreshChrome=refreshChrome;
 /* ---------- HOME ---------- */
 P.home=function(){
   const st=ST.stats(),p=ST.S.profile;const goal=ST.S.goal||10;const nextL=ST.LESSONS.find(l=>!ST.S.done[l.id]);
   const tg=T.map((t,i)=>`<div class="tcard ${t.grp}"><b>${esc(t.en)}</b><span>${esc(t.bn)}</span></div>`).join('');
-  const learn=[['📘','Learn from zero','PDF-এর ২৬টি অধ্যায়, বিস্তারিত বাংলা ব্যাখ্যাসহ।'],['🧪','Practice 3 ways','Tap, Write অথবা Build—আপনার পছন্দমতো উত্তর দিন।'],['✅','Instant feedback','ভুল হলে কারণ, নিয়ম ও সঠিক উত্তর সঙ্গে সঙ্গে।'],['📝','20-question exams','৩৪টি পরীক্ষা, ১০০ প্রশ্নের Grand Final সহ।'],['✍','Sentence Lab','বাংলা থেকে নিজে ইংরেজি বাক্য তৈরি করো।'],['📊','Real progress','সব পরিসংখ্যান আপনার প্রকৃত কাজ থেকে।']];
+  const learn=[['📘','Learn from zero','PDF-এর ২৬টি অধ্যায়, বিস্তারিত বাংলা ব্যাখ্যাসহ।'],['🧪','Practice 3 ways','Tap, Write অথবা Build—আপনার পছন্দমতো উত্তর দিন।'],['✅','Prove It','উত্তর জমা দিয়ে Prove It চাপলে ব্যাখ্যা দেখবেন।'],['📝','20-question exams','বিভিন্ন বিষয়ে পরীক্ষা, ১০০ প্রশ্নের Grand Final সহ।'],['✍','Sentence Lab','বাংলা থেকে নিজে ইংরেজি বাক্য তৈরি করো।'],['📊','Real progress','সব পরিসংখ্যান আপনার প্রকৃত কাজ থেকে।']];
   const cur=[['Level 1','Grammar Foundation','10 chapters','found'],['Level 2','Present Tense Mastery','4 tenses','present'],['Level 3','Past Tense Mastery','4 tenses','past'],['Level 4','Future Tense Mastery','4 tenses','future'],['Level 5–7','Comparison · Sentence Making · Mixed','','found'],['Level 8','Final Examination','100 questions','found']];
-  setPage(html(`<section class="hero"><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">12 Tenses Masterclass · by MD TANVIR HOSSAIN</span>
-  <h1 class="hero-h1">Ninja Grammar Mastery</h1>
-  <div class="hero-sub"><span>Master All 12 English Tenses</span> <span>— From Zero to Confident.</span></div>
+  setPage(html(`<section class="hero"><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">by MD TANVIR HOSSAIN</span>
+  <h1 class="hero-h1">Ninja Grammar</h1>
+  <div class="hero-sub"><span>Grammar, vocabulary & practice</span></div>
   <p>শূন্য থেকে শুরু করো। প্রতিটি Tense বুঝে শেখো, নিজে বাক্য বানাও, পরীক্ষা দাও, ভুল শোধরাও—সবই এক জায়গায়, বাংলায় সহজ ব্যাখ্যাসহ।</p>
-  <div class="row" style="margin-top:18px"><a class="btn orange" href="#learn">Start Learning ▶</a><a class="btn ghost" style="color:#101B3D" href="#exam-e6">Take a Free Test</a></div>
+  <div class="row" style="margin-top:18px"><a class="btn orange" href="#learn">Start Learning ▶</a><a class="btn ghost-w" href="#exam-e6">Take a Free Test</a></div>
   </section>
   <h2 style="margin-top:22px">১২টি Tense — ট্যাপ করে শুরু করুন</h2><div class="tgl2">${T.map((t,i)=>`<a class="tc2 ${t.grp}" href="#lesson-t${i}"><b>${esc(t.en)}</b><span>${esc(t.bn)}</span></a>`).join('')}</div>
   <div class="grid g2" style="margin-top:18px"><div class="card"><b>স্বাগতম, ${esc((p&&p.name)||'Learner')}! 👋</b><div class="muted small">Course ${st.completion}% complete · ${st.n} questions answered${st.n?` · accuracy ${st.acc}%`:''}</div><div class="progress" style="margin:10px 0"><i style="width:${st.completion}%"></i></div><div class="row"><a class="btn sm" href="${nextL?'#lesson-'+nextL.id:'#exam-final'}">▶ ${nextL?'Continue: '+esc(nextL.title):'Take the Grand Final'}</a><a class="btn sm ghost" href="#progress">My Progress</a></div></div>
   <div class="card"><b>🎯 Today's goal</b><div class="muted small">${Math.min(st.today,goal)} / ${goal} questions today · 🔥 ${st.streak}-day streak</div><div class="progress" style="margin:10px 0"><i style="width:${Math.min(100,st.today/goal*100)}%"></i></div><div class="row"><a class="btn sm orange" href="#practice">Practice now</a>${ST.S.mistakes.some(x=>!x.fixed)?'<a class="btn sm ghost" href="#mistakes">Fix my mistakes</a>':''}</div></div></div>
   <h2>What you will learn</h2><div class="grid g3">${learn.map(x=>`<div class="card"><div style="font-size:1.8rem">${x[0]}</div><h3 style="margin-top:6px">${esc(x[1])}</h3><p class="muted">${esc(x[2])}</p></div>`).join('')}</div>
   <h2>Learning journey</h2><div class="card"><div class="grid g3">${cur.map(c=>`<div class="g-${c[3]}"><span class="pill">${c[0]}</span><h3 style="margin-top:8px">${esc(c[1])}</h3><div class="muted">${esc(c[2])}</div></div>`).join('')}</div><p class="muted small" style="margin-top:12px">LEARN → UNDERSTAND → PRACTICE → GET FEEDBACK → IMPROVE → EXAM → MASTER. কোনো পাঠ পরীক্ষার স্কোর দিয়ে আটকানো নেই।</p></div>
-  <h2>Examination system</h2><div class="grid g2"><div class="card"><h3 style="margin-top:0">34 exams · 20 questions each</h3><p>Foundation, Present/Past/Future, ১২টি আলাদা Tense টেস্ট, Mixed, Translation, Sentence Making, Correction, Helping Verb, Verb Form, Negative/Question, Comparison, Advanced এবং ১০০ প্রশ্নের <b>Grand Final</b>। ৫টি সহজ + ১০টি মাঝারি + ৫টি কঠিন প্রশ্ন।</p><a class="btn sm" href="#exams">See all exams</a></div><div class="card"><h3 style="margin-top:0">Smart mistake tracker</h3><p>প্রতিটি ভুল ধরন অনুযায়ী সংরক্ষিত হয়। সবচেয়ে দুর্বল জায়গা দেখে কোন পাঠ আবার পড়বেন তার সুপারিশ পাবেন।</p><a class="btn sm" href="#mistakes">My Mistakes</a></div></div>
+  <h2>Examination system</h2><div class="grid g2"><div class="card"><h3 style="margin-top:0">Exam library · choose your question count</h3><p>Foundation, Present/Past/Future, ১২টি আলাদা Tense টেস্ট, Mixed, Translation, Sentence Making, Correction, Helping Verb, Verb Form, Negative/Question, Comparison, Advanced এবং ১০০ প্রশ্নের <b>Grand Final</b>। ৫টি সহজ + ১০টি মাঝারি + ৫টি কঠিন প্রশ্ন।</p><a class="btn sm" href="#exams">See all exams</a></div><div class="card"><h3 style="margin-top:0">Smart mistake tracker</h3><p>প্রতিটি ভুল ধরন অনুযায়ী সংরক্ষিত হয়। সবচেয়ে দুর্বল জায়গা দেখে কোন পাঠ আবার পড়বেন তার সুপারিশ পাবেন।</p><a class="btn sm" href="#mistakes">My Mistakes</a></div></div>
   <h2>About the creator</h2><div class="card"><div class="row"><div class="logo" style="width:56px;height:56px;font-size:1.2rem">MT</div><div><b class="en">MD TANVIR HOSSAIN</b><div class="muted">Creator of “12 Tenses Made Easy” — English Tense Series · Bangla + English Edition. এই প্ল্যাটফর্মের পাঠ্যক্রম তাঁর PDF বই অনুসরণ করে তৈরি।</div></div></div></div>
-  <p class="muted small" style="margin-top:24px;text-align:center">12 Tenses Masterclass · Learn Smart. Understand Deeply. Build Correct Sentences. Master All 12 Tenses.<br>Produced by MD TANVIR HOSSAIN</p>`));
+  <p class="muted small" style="margin-top:24px;text-align:center">Ninja Grammar · Learn Smart. Understand Deeply. Build Correct Sentences. Master All 12 Tenses.<br>Produced by MD TANVIR HOSSAIN</p>`));
 };
 /* ---------- LEARN (curriculum) ---------- */
 P.learn=function(){
@@ -67,16 +67,16 @@ P.learn=function(){
 function lessonNav(l){const i=ST.LESSONS.findIndex(x=>x.id===l.id);const pv=ST.LESSONS[i-1],nx=ST.LESSONS[i+1];
   return `<div class="pnav">${pv?`<a class="btn ghost" href="#lesson-${pv.id}">← ${esc(pv.title)}</a>`:'<span></span>'}${nx?`<a class="btn" href="#lesson-${nx.id}">${esc(nx.title)} →</a>`:'<a class="btn green" href="#exam-final">Grand Final Exam →</a>'}</div>`;}
 function lessonTools(l){const S=ST.S;return `<div class="card" style="margin-top:22px"><div class="row"><button class="btn ${S.done[l.id]?'ghost':'green'}" id="btn-done">${S.done[l.id]?'✓ Completed (tap to undo)':'Mark chapter complete ✓'}</button><button class="btn ghost" id="btn-bm">${S.bookmarks[l.id]?'🔖 Bookmarked':'🔖 Bookmark'}</button></div>
-  <h3>📝 Personal notes</h3><textarea id="notes" placeholder="এই অধ্যায়ের নোট লিখুন…" aria-label="Notes">${esc(S.notes[l.id]||'')}</textarea><div class="muted small">Notes save automatically on this device.</div></div>`;}
+  <h3>📝 Personal notes</h3><textarea id="notes" placeholder="এই অধ্যায়ের নোট লিখুন…" aria-label="Notes">${esc(S.notes[l.id]||'')}</textarea><div class="muted small">Notes save automatically as you type.</div></div>`;}
 function wireTools(l,m){
-  m.querySelector('#btn-done').onclick=()=>{ST.S.done[l.id]=!ST.S.done[l.id];ST.save();P.lesson(l.id);toast(ST.S.done[l.id]?'Chapter marked complete ✓':'Marked as not complete');refreshChrome();};
-  m.querySelector('#btn-bm').onclick=()=>{ST.S.bookmarks[l.id]=!ST.S.bookmarks[l.id];if(!ST.S.bookmarks[l.id])delete ST.S.bookmarks[l.id];ST.save();P.lesson(l.id);};
+  m.querySelector('#btn-done').onclick=()=>{ST.S.done[l.id]=!ST.S.done[l.id];ST.save();Ninja.leave();P.lesson(l.id);Ninja.track("lesson-"+l.id);toast(ST.S.done[l.id]?'Chapter marked complete ✓':'Marked as not complete');refreshChrome();};
+  m.querySelector('#btn-bm').onclick=()=>{ST.S.bookmarks[l.id]=!ST.S.bookmarks[l.id];if(!ST.S.bookmarks[l.id])delete ST.S.bookmarks[l.id];ST.save();Ninja.leave();P.lesson(l.id);Ninja.track("lesson-"+l.id);};
   const n=m.querySelector('#notes');n.oninput=()=>{ST.S.notes[l.id]=n.value;ST.save();};
 }
 const FOUND_TYPES={what:['identify','whytense','chooseformula'],sov:['svo','person','fill'],verbforms:['verbform','fill','mcq'],helping:['helpverb','fill','identify'],be:['helpverb','fill','correct'],have:['helpverb','fill','verbform','correct'],do:['helpverb','toneg','toq','correct'],forms:['toneg','toq','toaff','fill'],master:['chooseformula','matchformula','identify','whytense'],translate:['b2e','e2b','arrange','identify'],comparison:['compare','whytense','identify'],cheat:['matchformula','chooseformula','identify']};
 function practicePanel(l,tenses,types){
   const S=ST.S;const rounds=[...Q.ROUNDS,{id:'chapter',title:'Chapter Examination',n:20}];
-  return `<div class="card sect"><h2 style="margin-top:0">🧪 Practice this lesson</h2><p class="muted">পড়ে শেষ? এবার অনুশীলন। প্রতিটি ভুলের ব্যাখ্যা সঙ্গে সঙ্গে দেখানো হবে। (পরীক্ষা ছাড়াই পরবর্তী পাঠে যেতে পারবেন।)</p>
+  return `<div class="card sect"><h2 style="margin-top:0">🧪 Practice this lesson</h2><p class="muted">পড়ে শেষ? এবার অনুশীলন। উত্তর জমা দিয়ে Prove It চাপুন। (পরীক্ষা ছাড়াই পরবর্তী পাঠে যেতে পারবেন।)</p>
   <div class="grid g3">${rounds.map(r=>{const best=Math.max(0,...(S.attempts.filter(a=>a.src==='r:'+l.id+':'+r.id).map(a=>a.sc)));return `<button class="btn ${r.id==='chapter'?'purple':'ghost'}" data-round="${r.id}">${esc(r.title)} · ${r.n} Q</button>`;}).join('')}</div></div>`;}
 function wirePractice(l,m,tenses,types){
   m.querySelectorAll('[data-round]').forEach(b=>b.onclick=()=>{const id=b.dataset.round;
@@ -136,35 +136,21 @@ function tensePage(l){
   wireTools(l,m);wirePractice(l,m,[t],null);P.mountAssistant(m.querySelector('#assistant'),{t});
 }
 function assistantBox(){return `<div class="assist" id="assistant"></div>`;}
+const bookQ=([stem,book,t])=>({type:'fill',kind:'free',prompt:'Fill the blank(s) in order',stem,book,t})
 P.fillExercise=function(items,t){
-  const box=h('div');box.appendChild(h('p',{class:'muted small',text:'বইয়ের শেষের “নিজে করো” অংশ। বন্ধনীর Verb ঠিক রূপে লিখুন, তারপর Check চাপুন।'}));
-  items.forEach((it,i)=>{const inp=h('input',{type:'text',id:`fx-${t}-${i}`,'aria-label':`Exercise ${i+1}`,autocomplete:'off',spellcheck:'false'});const out=h('div',{class:'small',style:'margin-top:4px'});
-    const btn=h('button',{class:'btn sm',text:'Check',onclick:()=>{const v=inp.value;const full=it[0].replace(/___ ?\(([^)]*)\) ?/,'___ ').replace(/___/,'|');
-      const ok=P.checkBlank(it[0],v,it[1]);out.innerHTML=ok?`<span style="color:var(--green)">✅ Correct!</span>`:`<span style="color:var(--red)">❌ Answer: <b>${esc(it[1])}</b></span> <span class="muted">— ${esc(T[t].en)}: ${esc(FM[t].a)}</span>`;
-      const q={t,type:'fill',prompt:it[0]};ST.record(q,{score:ok?1:0,correct:ok,cat:ok?null:'verbform',yours:v,answer:it[1],why:''},'pdfex');refreshChrome();}});
-    box.appendChild(h('div',{style:'margin:10px 0'},[h('div',{class:'en',style:'font-weight:600;margin-bottom:4px',text:`${i+1}. ${it[0]}`}),h('div',{class:'row'},[h('div',{style:'flex:1;min-width:180px'},[inp]),btn]),out]));});
-  return box;};
-P.checkBlank=function(stem,resp,ans){const n=E.norm;const r=n(resp);if(!r)return false;const alts=[ans];if(/^shall\//.test(ans))alts.push(ans.replace('shall/','will '));
-  const parts=ans.split(', ');if(parts.length>1){const rp=r.split(' ');/* two blanks e.g. "Does, like" */ const need=parts.map(n);return need.every(x=>r.includes(x));}
-  if(/\bnot\b/.test(ans)){alts.push(ans.replace('do not','don\'t').replace('does not','doesn\'t'));}
-  const al=[ans,ans.replace(/ not /,' not '),ans.replace('will not','won\'t'),ans.replace('did not','didn\'t'),ans.replace('do not','don\'t'),ans.replace('has not','hasn\'t'),ans.replace('have not','haven\'t'),ans.replace('had not','hadn\'t'),ans.replace('is not','isn\'t'),ans.replace('are not','aren\'t'),ans.replace('was not','wasn\'t'),ans.replace('were not','weren\'t'),ans.replace(/^shall /,'will '),ans.replace(/^shall (not )?/,'will $1')];
-  if(/shall/.test(ans))al.push(ans.replace('shall','will'));if(/^will /.test(ans)&&/\bI\b|\bwe\b/i.test(stem))al.push(ans.replace(/^will/,'shall'));
-  return al.map(n).includes(r)||(/shall\/will/.test(ans));};
-/* ---------- practice exercises (PDF Ch 25) & answer key (Ch 26) ---------- */
+ const title=T[t].en+' · Chapter exercises'
+ return h('button',{class:'btn',text:'Practice · '+items.length+' questions',onclick:()=>launch(title,items.map(it=>bookQ([...it,t])),{src:'pdfex',back:'#lesson-t'+t})})
+};
+P.checkBlank=(stem,v,a)=>[a,a.replace('shall/will','shall'),a.replace('shall/will','will'),...(/\b(I|we)\b/i.test(stem)?[a.replace('will','shall'),a.replace('shall','will')]:[])].map(E.norm).includes(E.norm(v))
 P.exercises=function(l){
-  const A=G.TM_PRACTICE;
-  const m=setPage(html(`${crumbs([['Home','#home'],['Learn','#learn'],['Chapter 25']])}<div class="g-found"><span class="pill">Chapter 25</span><h1 style="margin-top:8px">Practice Exercises</h1><div class="muted">অনুশীলনী — মূল PDF-এর ৩৪টি প্রশ্ন (5A: ১২টি · 5B: ১২টি · 5C: ১০টি)</div></div>
-  <div class="card" style="margin-top:14px"><p>প্রতিটি উত্তর সঙ্গে সঙ্গে যাচাই হয়। উত্তরের ব্যাখ্যা “Answer Key” অধ্যায়েও (Chapter 26) আছে। প্রশ্ন সংখ্যা: <b id="px-n">0</b>/34 সঠিক।</p></div>
-  <h2>${esc(A.A.title)}</h2><div id="pxA"></div><h2>${esc(A.B.title)}</h2><div id="pxB"></div><h2>${esc(A.C.title)}</h2><div id="pxC"></div>${lessonTools(l)}${lessonNav(l)}`));
-  let right=0;const seen={};const upd=()=>{m.querySelector('#px-n').textContent=right;};
-  const rec=(key,ok,t,yours,ans,cat)=>{if(seen[key]!=null)return;seen[key]=ok;if(ok)right++;ST.record({t,type:'b2e',prompt:'PDF exercise'},{score:ok?1:0,correct:ok,cat:ok?null:cat,yours,answer:ans,why:''},'pdfex');upd();refreshChrome();};
-  A.A.items.forEach((it,i)=>{const ta=h('textarea',{id:'pa'+i,'aria-label':'Answer '+(i+1),style:'min-height:60px'});const out=h('div',{class:'small'});
-    m.querySelector('#pxA').appendChild(h('div',{class:'card',style:'margin:10px 0'},[h('div',{class:'row'},[h('b',{text:`${i+1}.`}),h('span',{style:'font-size:1.15rem',text:it[0]})]),ta,h('div',{class:'row',style:'margin-top:8px'},[h('button',{class:'btn sm',text:'Check',onclick:()=>{const c=E.checkSentence(ta.value,[it[1],...E.contractVariants(it[1])],it[2]);let h2;if(c.correct)h2=`<span style="color:var(--green)">✅ ${E.pick(['Excellent!','Perfect!','Well Done!'])}</span> <span class="en">${esc(it[1])}</span>`;else{h2=`<div style="color:var(--red)">❌ ${c.partial?'Partly correct':'Incorrect'}</div><div class="en"><b>Correct:</b> ${esc(it[1])}</div><div><b>কেন?</b> ${esc(c.issues.map(x=>x.bn).join(' '))} (${esc(T[it[2]].en)} — <span class="en">${esc(FM[it[2]].a)}</span>)</div>`;}out.innerHTML=h2;rec('A'+i,c.correct,it[2],ta.value,it[1],c.issues[0]?c.issues[0].cat:'tense');}}),out])]));});
-  A.B.items.forEach((it,i)=>{const sel=h('select',{'aria-label':'Tense '+(i+1)},[h('option',{value:'-1',text:'— choose tense —'}),...T.map((x,k)=>h('option',{value:String(k),text:x.en}))]);const out=h('div',{class:'small'});
-    m.querySelector('#pxB').appendChild(h('div',{class:'card',style:'margin:10px 0'},[h('div',{class:'en',style:'font-weight:700;font-size:1.1rem',text:`${i+1}. ${it[0]}`}),h('div',{class:'row',style:'margin-top:8px'},[h('div',{style:'flex:1;min-width:200px'},[sel]),h('button',{class:'btn sm',text:'Check',onclick:()=>{const v=+sel.value;if(v<0){toast('Choose a tense first');return;}const ok=v===it[1];out.innerHTML=ok?`<span style="color:var(--green)">✅ Correct!</span> ${esc(T[it[1]].en)}`:`<span style="color:var(--red)">❌ It is <b>${esc(T[it[1]].en)}</b>.</span> ${esc(D.TM[it[1]].rationale)} <span class="en">(${esc(FM[it[1]].a)})</span>`;rec('B'+i,ok,it[1],T[v].en,T[it[1]].en,'tense');}}),out])]));});
-  A.C.items.forEach((it,i)=>{const inp=h('input',{type:'text','aria-label':'Fill '+(i+1),autocomplete:'off',spellcheck:'false'});const out=h('div',{class:'small'});
-    m.querySelector('#pxC').appendChild(h('div',{class:'card',style:'margin:10px 0'},[h('div',{class:'en',style:'font-weight:700;font-size:1.1rem',text:`${i+1}. ${it[0]}`}),h('div',{class:'row',style:'margin-top:8px'},[h('div',{style:'flex:1;min-width:200px'},[inp]),h('button',{class:'btn sm',text:'Check',onclick:()=>{const ok=P.checkBlank(it[0],inp.value,it[1]);out.innerHTML=ok?`<span style="color:var(--green)">✅ Correct!</span>`:`<span style="color:var(--red)">❌ Answer: <b>${esc(it[1])}</b></span> — ${esc(T[it[2]].en)}: <span class="en">${esc(FM[it[2]].a)}</span>`;rec('C'+i,ok,it[2],inp.value,it[1],'verbform');}}),out])]));});
-  wireTools(l,m);
+  const A=G.TM_PRACTICE
+  const groups=[
+    A.A.items.map(([stem,answer,t])=>({lab:true,kind:'free',type:'b2e',stem,accepted:[answer],t,prompt:'Translate into English'})),
+    A.B.items.map(([stem,t])=>({kind:'choice',type:'identify',stem,t,answer:t,options:T.map(x=>x.en),expl:D.TM[t].rationale,prompt:'Identify the tense'})),
+    A.C.items.map(bookQ)]
+  const m=setPage('<h1>Practice Exercises</h1><div class="ng-grid">'+Object.values(A).map((g,i)=>`<article class="card"><h3>${esc(g.title)}</h3><button class="btn" data-group="${i}">Start · ${groups[i].length} questions</button></article>`).join('')+'</div>'+lessonTools(l)+lessonNav(l))
+  m.querySelectorAll('[data-group]').forEach((b,i)=>b.onclick=()=>launch(Object.values(A)[i].title,groups[i],{src:'pdfex',back:'#lesson-practice'}))
+  wireTools(l,m)
 };
 P.answerKey=function(l){
   const A=G.TM_PRACTICE;

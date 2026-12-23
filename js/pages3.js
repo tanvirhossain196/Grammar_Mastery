@@ -161,7 +161,7 @@ function form(existing){
    <label class="fl">🔎 কোন বিষয়ে বেশি জোর দিতে চান? (একাধিক বাছুন)</label>
    <div class="pchips" id="f-focus">${Object.entries(FOCUS).map(([k,v])=>chip('focus',k,v,inp.focus.includes(k))).join('')}</div>
    <div class="row" style="margin-top:18px"><button class="btn" type="submit">✨ আমার রুটিন তৈরি করো</button>${existing?'<a class="btn ghost" href="#routine">Cancel</a>':''}</div>
-   <p class="muted small">রুটিনটি আপনার এই ব্রাউজারের অগ্রগতি (শেষ করা লেসন, খোলা ভুল, Tense-ভিত্তিক ফলাফল) দেখে তৈরি হয়।</p>
+   <p class="muted small">রুটিনটি আপনার অগ্রগতি (শেষ করা লেসন, খোলা ভুল, Tense-ভিত্তিক ফলাফল) দেখে তৈরি হয়।</p>
   </form>`));
   m.querySelector('#rt-form').onsubmit=(e)=>{e.preventDefault();
     const days=[...m.querySelectorAll('#f-days input:checked')].map(x=>+x.value);
@@ -208,7 +208,7 @@ P.routine=function(){
 P.routineIcs=async function(){
   const r=R();if(!r)return;const pad=(n)=>String(n).padStart(2,'0');
   const stamp=(dateIso,hhmm)=>dateIso.replace(/-/g,'')+'T'+hhmm.replace(':','')+'00';
-  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//12 Tenses Masterclass//Study Planner//EN','CALSCALE:GREGORIAN'];
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ninja Grammar//Study Planner//EN','CALSCALE:GREGORIAN'];
   r.plan.days.filter(d=>!d.rest&&d.tasks.length).forEach(d=>{
     const first=d.tasks[0].at;const tot=d.tasks.reduce((s,t)=>s+t.min,0);const endM=tmin(first)+tot;
     const desc=d.tasks.map(t=>t.at+' '+t.t.replace(/[,;\n]/g,' ')+' ('+t.min+' min)').join('\\n');
@@ -222,13 +222,13 @@ P.routineImage=async function(wk){
   const r=R();if(!r)return;const days=r.plan.days.slice(wk*7,wk*7+7);const name=(ST.S.profile&&ST.S.profile.name)||'Learner';
   const FF="'Hind Siliguri','Inter',system-ui,sans-serif";const W=1080;
   let lines=0;days.forEach(d=>{lines+=1+(d.rest?1:d.tasks.length);});
-  const H=230+lines*44+days.length*26+80;
+  const H=Math.max(1500,230+lines*44+days.length*26+80);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.fillStyle='#EDF3F1';x.fillRect(0,0,W,H);
   const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0B4744');g.addColorStop(1,'#0F766E');x.fillStyle=g;x.fillRect(0,0,W,170);
   x.fillStyle='#fff';x.font='800 44px '+FF;x.fillText('My Study Routine — Week '+(wk+1),40,70);
   x.font='500 26px '+FF;x.fillText(name+' · '+r.inputs.mins+' min/day · '+ampm(r.inputs.time),40,115);
-  x.fillStyle='#FBBF24';x.font='600 22px '+FF;x.fillText('12 Tenses Masterclass · Produced by MD TANVIR HOSSAIN',40,150);
+  x.fillStyle='#FBBF24';x.font='600 22px '+FF;x.fillText('Ninja Grammar · Produced by MD TANVIR HOSSAIN',40,150);
   let y=200;
   const clip=(s,max)=>{let t=s;while(x.measureText(t).width>max&&t.length>4)t=t.slice(0,-2);return t===s?s:t+'…';};
   days.forEach(d=>{
