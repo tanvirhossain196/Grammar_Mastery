@@ -22,7 +22,7 @@ function launch(title,questions,opts){opts=opts||{};
   const root=m.querySelector('#qroot');
   activeRunner=Runner(root,{questions,mode:'practice',src:opts.src||'practice',title,onFinish:(r)=>{
     root.innerHTML='';const bad=r.qs.filter((q,i)=>r.checked[i]&&!r.checked[i].correct).length;
-    const box=h('div',{class:'qwrap'},[h('div',{class:'card',style:'text-align:center'},[h('div',{class:'score',text:r.pct+'%'}),h('p',{class:'en',text:`${Math.round(r.score*10)/10} / ${r.max} marks · ${r.correct} fully correct`}),h('p',{text:r.pct>=80?'🎉 চমৎকার! আপনি পাস স্কোর (৮০%) পেরিয়েছেন।':'আরেকবার চেষ্টা করুন—ভুলগুলো “My Mistakes” পেজে সংরক্ষিত আছে।'}),
+    const box=h('div',{class:'qwrap'},[h('div',{class:'card',style:'text-align:center'},[h('div',{class:'score',text:r.pct+'%'}),h('p',{class:'en',text:`${Math.round(r.score*10)/10} / ${r.max} marks · ${r.correct} fully correct`}),(r.proof&&(r.proof.understood||r.proof.lucky)?h('p',{class:'muted',text:`🔬 Prove: ${r.proof.understood}টি বুঝে সঠিক · ${r.proof.lucky}টি সম্ভাব্য আন্দাজ`}):null),h('p',{text:r.pct>=80?'🎉 চমৎকার! আপনি পাস স্কোর (৮০%) পেরিয়েছেন।':'আরেকবার চেষ্টা করুন—ভুলগুলো “My Mistakes” পেজে সংরক্ষিত আছে।'}),
       h('div',{class:'row',style:'justify-content:center'},[h('button',{class:'btn',text:'↻ New round',onclick:()=>opts.again&&opts.again()}),h('button',{class:'btn ghost',text:'⬇ Result image',onclick:()=>P.saveResultImage(P.recFromPractice(title,r))}),h('a',{class:'btn ghost',href:opts.back||'#practice',text:'← Back'}),bad?h('a',{class:'btn orange',href:'#mistakes',text:`Review ${bad} mistake(s)`}):null])])]);root.appendChild(box);ST.flush();if(opts.after)opts.after(r);refreshChrome();}});
 }
 P.launch=launch;
@@ -37,10 +37,12 @@ P.home=function(){
   const learn=[['📘','Learn from zero','PDF-এর ২৬টি অধ্যায়, বিস্তারিত বাংলা ব্যাখ্যাসহ।'],['🧪','Practice 3 ways','Tap, Write অথবা Build—আপনার পছন্দমতো উত্তর দিন।'],['✅','Instant feedback','ভুল হলে কারণ, নিয়ম ও সঠিক উত্তর সঙ্গে সঙ্গে।'],['📝','20-question exams','৩৪টি পরীক্ষা, ১০০ প্রশ্নের Grand Final সহ।'],['✍','Sentence Lab','বাংলা থেকে নিজে ইংরেজি বাক্য তৈরি করো।'],['📊','Real progress','সব পরিসংখ্যান আপনার প্রকৃত কাজ থেকে।']];
   const cur=[['Level 1','Grammar Foundation','10 chapters','found'],['Level 2','Present Tense Mastery','4 tenses','present'],['Level 3','Past Tense Mastery','4 tenses','past'],['Level 4','Future Tense Mastery','4 tenses','future'],['Level 5–7','Comparison · Sentence Making · Mixed','','found'],['Level 8','Final Examination','100 questions','found']];
   setPage(html(`<section class="hero"><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">12 Tenses Masterclass · by MD TANVIR HOSSAIN</span>
-  <h1 style="margin-top:14px">Master All 12 English Tenses — From Zero to Confident.</h1>
+  <h1 class="hero-h1">Ninja Grammar Mastery</h1>
+  <div class="hero-sub"><span>Master All 12 English Tenses</span> <span>— From Zero to Confident.</span></div>
   <p>শূন্য থেকে শুরু করো। প্রতিটি Tense বুঝে শেখো, নিজে বাক্য বানাও, পরীক্ষা দাও, ভুল শোধরাও—সবই এক জায়গায়, বাংলায় সহজ ব্যাখ্যাসহ।</p>
   <div class="row" style="margin-top:18px"><a class="btn orange" href="#learn">Start Learning ▶</a><a class="btn ghost" style="color:#101B3D" href="#exam-e6">Take a Free Test</a></div>
-  <div class="tgl">${tg}</div></section>
+  </section>
+  <h2 style="margin-top:22px">১২টি Tense — ট্যাপ করে শুরু করুন</h2><div class="tgl2">${T.map((t,i)=>`<a class="tc2 ${t.grp}" href="#lesson-t${i}"><b>${esc(t.en)}</b><span>${esc(t.bn)}</span></a>`).join('')}</div>
   <div class="grid g2" style="margin-top:18px"><div class="card"><b>স্বাগতম, ${esc((p&&p.name)||'Learner')}! 👋</b><div class="muted small">Course ${st.completion}% complete · ${st.n} questions answered${st.n?` · accuracy ${st.acc}%`:''}</div><div class="progress" style="margin:10px 0"><i style="width:${st.completion}%"></i></div><div class="row"><a class="btn sm" href="${nextL?'#lesson-'+nextL.id:'#exam-final'}">▶ ${nextL?'Continue: '+esc(nextL.title):'Take the Grand Final'}</a><a class="btn sm ghost" href="#progress">My Progress</a></div></div>
   <div class="card"><b>🎯 Today's goal</b><div class="muted small">${Math.min(st.today,goal)} / ${goal} questions today · 🔥 ${st.streak}-day streak</div><div class="progress" style="margin:10px 0"><i style="width:${Math.min(100,st.today/goal*100)}%"></i></div><div class="row"><a class="btn sm orange" href="#practice">Practice now</a>${ST.S.mistakes.some(x=>!x.fixed)?'<a class="btn sm ghost" href="#mistakes">Fix my mistakes</a>':''}</div></div></div>
   <h2>What you will learn</h2><div class="grid g3">${learn.map(x=>`<div class="card"><div style="font-size:1.8rem">${x[0]}</div><h3 style="margin-top:6px">${esc(x[1])}</h3><p class="muted">${esc(x[2])}</p></div>`).join('')}</div>

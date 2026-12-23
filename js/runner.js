@@ -10,6 +10,11 @@ function modal(html,opt){opt=opt||{};const root=document.getElementById('modal-r
   const close=()=>{bg.remove();document.removeEventListener('keydown',kd);};const kd=e=>{if(e.key==='Escape'&&!opt.sticky)close();};document.addEventListener('keydown',kd);
   if(!opt.sticky)bg.addEventListener('mousedown',e=>{if(e.target===bg)close();});root.appendChild(bg);return {el:m,close};}
 function confirmBox(msg,yes,no){return new Promise(res=>{const mm=modal(`<p style="font-size:1.05rem">${msg}</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" data-n>${no||'Cancel'}</button><button class="btn" data-y>${yes||'OK'}</button></div>`,{sticky:true});mm.el.querySelector('[data-y]').onclick=()=>{mm.close();res(true);};mm.el.querySelector('[data-n]').onclick=()=>{mm.close();res(false);};});}
+function firstSentence(w){const m=String(w).split('। ');return m.length>1?m[0]+'।':w;}
+function wrongNote(why,catBn){const w=String(why||'');const lead=/^(ভুল শব্দ|সঠিক অর্থ|আপনার)/.test(w)?firstSentence(w):'';const t=((catBn?'ভুলের ধরন: '+catBn+'।':'')+' '+lead).trim();return t||'নিচের নিয়মটি আরেকবার দেখে নাও।';}
+function whyHtml(blocks,fallback,title){
+  if(!blocks||!blocks.length)return fallback?`<dt>${title}</dt><dd>${esc(fallback)}</dd>`:'';
+  return `<dt>${title}</dt><dd class="why-dd"><div class="why-list">${blocks.map(b=>`<div class="why-b w-${b.k}"><span class="why-ic">${b.icon}</span><div><div class="why-l">${esc(b.label)}</div><div class="why-t">${b.formula&&window.TM_Q?window.TM_Q.fmlHtml(b.text):esc(b.text)}</div></div></div>`).join('')}</div></dd>`;}
 const LET='ABCDEFGH';
 function fbHtml(fb,q,opts){
   opts=opts||{};const cls=fb.correct?'':(fb.partial?'part':'bad');
@@ -17,7 +22,7 @@ function fbHtml(fb,q,opts){
   if(fb.correct){s+=`<h4>✅ ${esc(fb.correctLabel)}</h4><dl>`;
     if(fb.matchRows)s+=`<dt>Answer</dt><dd>${fb.matchRows.map(r=>esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>Correct Answer</dt><dd>${esc(fb.answer)}</dd>`;
     if(fb.bn)s+=`<dt>বাংলা অর্থ</dt><dd>${esc(fb.bn)}</dd>`;
-    if(fb.why)s+=`<dt>কেন সঠিক?</dt><dd>${esc(fb.why)}</dd>`;
+    s+=whyHtml(fb.blocks,fb.why,'কেন সঠিক?');
     s+='</dl>';
   }else{
     s+=`<h4>${fb.partial?'🟡 Partly correct — '+Math.round(fb.score*100)+'% marks':'❌ Incorrect'}</h4><dl>`;
@@ -25,7 +30,7 @@ function fbHtml(fb,q,opts){
     if(fb.matchRows)s+=`<dt>Correct Answer</dt><dd>${fb.matchRows.map(r=>(r.ok?'✓ ':'✗ ')+esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>Correct Answer</dt><dd><b>${esc(fb.answer)}</b></dd>`;
     s+=`<dt>Result</dt><dd>${esc(fb.result)}</dd>`;
     if(fb.bn)s+=`<dt>বাংলা অর্থ</dt><dd>${esc(fb.bn)}</dd>`;
-    s+=`<dt>কেন ভুল হয়েছে?</dt><dd>${esc(fb.why||'')}</dd>`;
+    if(fb.why){s+=`<dt>কেন ভুল হয়েছে?</dt><dd class="why-dd"><div class="why-wrong">${esc(fb.blocks?wrongNote(fb.why,fb.catBn):fb.why)}</div></dd>`;}s+=whyHtml(fb.blocks,'','নিয়ম অনুযায়ী ব্যাখ্যা');
     if(fb.rule)s+=`<dt>Grammar Rule</dt><dd class="en"><b>${esc(fb.rule)}</b></dd>`;
     if(fb.remember&&fb.remember.length)s+=`<dt>Remember</dt><dd class="en">${fb.remember.map(esc).join('<br>')}</dd>`;
     if(fb.catBn)s+=`<dt>Your Mistake Category</dt><dd>${esc(fb.catBn)} <span class="muted small">(${esc(fb.catEn)})</span></dd>`;
@@ -38,7 +43,7 @@ function fbHtml(fb,q,opts){
 function Runner(root,cfg){
   const exam=cfg.mode==='exam';const qs=cfg.questions;const N=qs.length;
   const st=cfg.resume||{idx:0,resp:{},flags:{},remaining:cfg.timerSec||0,elapsed:0};
-  let idx=st.idx,resp=st.resp,flags=st.flags,checked=st.checked||{},recorded=st.recorded||{},remaining=st.remaining,elapsed=st.elapsed,paused=false,tick=null,done=false,fs=false;
+  const proofs={};let idx=st.idx,resp=st.resp,flags=st.flags,checked=st.checked||{},recorded=st.recorded||{},remaining=st.remaining,elapsed=st.elapsed,paused=false,tick=null,done=false,fs=false;
   const mapScore={};
   function modesFor(q){
     if(cfg.writeOnly&&(q.kind==='sentence'||q.kind==='blank'))return ['write'];
@@ -63,7 +68,7 @@ function Runner(root,cfg){
     root.innerHTML='';const q=qs[idx];const wrap=h('div',{class:'qwrap'});const shell=fs?h('div',{class:'fs-overlay'},[wrap]):null;
     const head=h('div',{class:'qhead'},[h('b',{class:'en',text:`Question ${idx+1} / ${N}`}),h('span',{class:'chip',text:Q.TYPE_LABEL[q.type]||q.type}),h('span',{class:'chip',text:{e:'Easy',m:'Medium',h:'Hard'}[q.diff]}),h('span',{class:'sp'})]);
     if(exam){head.appendChild(h('button',{class:'btn ghost sm',text:fs?'⤢ Exit full screen':'⛶ Full screen',onclick:()=>{fs=!fs;try{if(fs&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!fs&&document.fullscreenElement)document.exitFullscreen();}catch(e){}render();}}));}
-    wrap.appendChild(head);wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
+    wrap.appendChild(head);if(!exam)wrap.appendChild(stepper(q));wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
     
     const box=h('div',{class:'card qbox',style:'margin-top:14px'});
     box.appendChild(h('div',{class:'qprompt',text:q.prompt}));
@@ -90,6 +95,7 @@ function Runner(root,cfg){
     if(!checked[idx]){const fi=root.querySelector('#ans-in');if(fi&&innerWidth>700)setTimeout(()=>fi.focus({preventScroll:true}),30);}
     if(!exam)practiceControls(q,ctl,fbBox);
     if(checked[idx])showFb(q,fbBox);
+    if(!exam&&checked[idx]&&checked[idx].correct)proofPanel(q,fbBox);
   }
   function go(i){if(i<0||i>=N)return;idx=i;if(exam)persist();render();window.scrollTo(0,0);}
   function setR(v,mode,rerender){resp[idx]=Object.assign({mode:(resp[idx]&&resp[idx].mode)||mode},{v});if(mode)resp[idx].mode=mode;}
@@ -146,6 +152,29 @@ function Runner(root,cfg){
     if(!recorded[idx]){recorded[idx]=1;ST.record(q,fb,exam?'exam':cfg.src,cfg.title);}
     if(exam)persist();render();setTimeout(()=>{const f=root.querySelector('.fb');if(f)f.scrollIntoView({block:'nearest',behavior:'smooth'});},60);
   }
+  function stepper(q){
+    const fb=checked[idx],pr=proofs[idx];
+    const a=!fb?'now':fb.correct?'ok':'no';
+    const p=!fb||!fb.correct?'wait':pr?(pr.ok?'ok':'no'):'now';
+    const u=!fb?'wait':!fb.correct?'no':pr?(pr.ok?'ok':'lucky'):'wait';
+    const st=(c,n,t)=>`<span class="stp ${c}"><i>${c==='ok'?'✓':c==='no'?'✗':c==='lucky'?'🍀':n}</i>${t}</span>`;
+    return h('div',{class:'stepper',html:st(a,1,'Answer')+'<b>›</b>'+st(p,2,'Prove')+'<b>›</b>'+st(u,3,u==='lucky'?'Lucky guess?':'Understood')});
+  }
+  function proofPanel(q,box){
+    if(!q.res||!Q.proofOf)return;
+    if(!q._proof)q._proof=Q.proofOf(q.res);const pf=q._proof;if(!pf)return;
+    const pr=proofs[idx];const el=h('div',{class:'proof'});
+    if(!pr&&!el._open){
+      const open=h('button',{class:'btn purple',text:'🔬 Prove it — কেন এটাই সঠিক?',onclick:()=>{proofs[idx]={open:true};render();}});
+      if(!(proofs[idx]&&proofs[idx].open)){el.appendChild(open);el.appendChild(h('span',{class:'muted small',text:' ঐচ্ছিক — আন্দাজে নাকি বুঝে সঠিক করেছো, যাচাই করো'}));box.appendChild(el);return;}
+    }
+    el.appendChild(h('div',{class:'qprompt',text:'🔬 '+pf.prompt}));
+    const ob=h('div',{class:'opts'});
+    pf.options.forEach((o,i)=>{const b=h('button',{class:'opt'+(pr&&pr.done?(i===pf.answer?' right':(pr.pick===i?' wrong':'')):''),disabled:!!(pr&&pr.done),onclick:()=>{const ok=i===pf.answer;proofs[idx]={done:true,ok,pick:i};ST.S.proof=ST.S.proof||{ok:0,guess:0};if(ok)ST.S.proof.ok++;else ST.S.proof.guess++;ST.save();render();}},[h('span',{class:'ol',text:'ABCD'[i]}),h('span',{text:o})]);ob.appendChild(b);});
+    el.appendChild(ob);
+    if(pr&&pr.done)el.appendChild(h('div',{class:'fb '+(pr.ok?'':'bad'),html:pr.ok?'<h4>✅ প্রমাণিত! তুমি বুঝেই উত্তর দিয়েছো।</h4>':'<h4>🍀 উত্তর সঠিক ছিল, কিন্তু কারণ মেলেনি — সম্ভবত আন্দাজ।</h4><div>সঠিক কারণ: <b>'+esc(pf.options[pf.answer])+'</b>। উপরের “নিয়ম অনুযায়ী ব্যাখ্যা” আরেকবার পড়ো।</div>'}));
+    box.appendChild(el);
+  }
   function showFb(q,box){const fb=checked[idx];if(!fb)return;box.innerHTML=fbHtml(fb,q);
     if(!fb.correct&&q.type==='buildformula'){}
   }
@@ -156,14 +185,14 @@ function Runner(root,cfg){
     if(exam){
       const details=[];let score=0;
       qs.forEach((q,i)=>{const fb=answered(i)?gradeAt(i):Q.grade(q,q.kind==='match'?[]:(q.kind==='choice'?null:''));if(!answered(i)){fb.yours='(উত্তর দেওয়া হয়নি)';fb.correct=false;fb.score=0;fb.partial=false;fb.result='Unanswered';}
-        score+=fb.score;if(!recorded[i])ST.record(q,fb,'exam',cfg.title);details.push({type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb.yours,answer:fb.answer,score:fb.score,correct:!!fb.correct,partial:!!fb.partial,why:fb.why,bn:fb.bn||'',rule:fb.rule||'',cat:fb.cat||'',remember:fb.remember||[],matchRows:fb.matchRows||null,result:fb.result,tip:fb.tip||null,catBn:fb.catBn||'',catEn:fb.catEn||''});});
+        score+=fb.score;if(!recorded[i])ST.record(q,fb,'exam',cfg.title);details.push({type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb.yours,answer:fb.answer,score:fb.score,correct:!!fb.correct,partial:!!fb.partial,why:fb.why,bn:fb.bn||'',rule:fb.rule||'',cat:fb.cat||'',remember:fb.remember||[],blocks:fb.blocks||null,matchRows:fb.matchRows||null,result:fb.result,tip:fb.tip||null,catBn:fb.catBn||'',catEn:fb.catEn||''});});
       const rec={id:cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
       ST.S.exams.push(rec);if(ST.S.exams.length>60)ST.S.exams.shift();clearPersist();ST.save();ST.flush();
       if(fs){try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}}
       cfg.onFinish&&cfg.onFinish(rec);
     }else{
       let sc=0,cor=0;qs.forEach((q,i)=>{const f=checked[i];if(f){sc+=f.score;if(f.correct)cor++;}});
-      cfg.onFinish&&cfg.onFinish({score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs});
+      cfg.onFinish&&cfg.onFinish({score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs,proof:{understood:Object.values(proofs).filter(x=>x.done&&x.ok).length,lucky:Object.values(proofs).filter(x=>x.done&&!x.ok).length}});
     }
   }
   function kd(e){if(done||paused)return;const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;const q=qs[idx];
@@ -175,5 +204,5 @@ function Runner(root,cfg){
   render();startTimer();
   return {destroy(){stop();done=true;document.removeEventListener('keydown',kd);document.removeEventListener('fullscreenchange',fsc);},persist};
 }
-G.TM_UI={h,esc,toast,modal,confirmBox,fbHtml,Runner};
+G.TM_UI={whyHtml,wrongNote,h,esc,toast,modal,confirmBox,fbHtml,Runner};
 })(window);

@@ -15,7 +15,29 @@ function subjFor(ex,vary){
   if(vary&&['I','we','you','they','he','she'].includes(ex.s)&&ex.v!=='rain'&&!/\b(my|our|his|her|your|their)\b/i.test(ex.o+' '+ex.tail)&&!/^(I|we)$/.test(ex.s+'')===false||vary&&['I','we','you','they','he','she'].includes(ex.s)&&ex.v!=='rain'&&!/\b(my|our|his|her|your|their)\b/i.test(ex.o+' '+ex.tail))return pick(PV);
   return ex.s;
 }
-function exOf(t,needBn){let l=D.EX[t];if(needBn)l=l.filter(e=>e.bn);return pick(l);}
+/* ---- synthetic example bank (keeps questions fresh; no Bangla attached) ---- */
+const SYN_VO={read:['a book','the newspaper','a story','the notice'],write:['a letter','an email','a report','a short note'],eat:['rice','an apple','lunch','noodles'],drink:['water','juice','milk','tea'],play:['cricket','chess','carrom','badminton'],study:['English','grammar','mathematics','science'],watch:['a film','the match','the news','a drama'],cook:['dinner','fish curry','rice','soup'],buy:['a shirt','vegetables','a notebook','a bag'],clean:['the room','the kitchen','the window','the garden'],open:['the door','the window','the box','the gate'],close:['the shop','the gate','the book'],call:['the doctor','the manager'],help:['the poor','the old woman'],visit:['the museum','a village','the zoo'],teach:['grammar','mathematics','the students'],sing:['a song','a folk song'],drive:['a car','a truck'],wash:['the dishes','the clothes','the car'],paint:['the wall','a picture','the gate'],build:['a house','a bridge','a small shop'],send:['a message','a parcel','an email'],meet:['the teacher','the guests'],learn:['a new lesson','a poem','French'],prepare:['the lesson','the report','breakfast'],complete:['the project','the task','the homework'],sell:['vegetables','old books','fruit'],ride:['a bicycle','a horse'],explain:['the rule','the lesson'],use:['a dictionary','a laptop'],bring:['some water','the books'],cut:['the cake','the paper'],speak:['English','Bangla'],go:['to the market','to the park','to the library','to school'],come:['to the office','to the party'],work:['in a factory','in the field','at a bank'],walk:['in the park','along the river'],run:['in the field','on the road'],sleep:['in the room'],wait:['for the bus','for the doctor'],travel:['to Sylhet','to Chattogram'],swim:['in the pond','in the river'],laugh:['at the joke'],listen:['to music','to the news'],look:['at the picture','at the sky'],talk:['to the teacher','to the manager'],ask:['a question'],join:['the club','the team'],attend:['the meeting','the class'],harvest:['rice','wheat'],boil:['water','eggs'],pay:['the bill','the fee'],keep:['the promise'],choose:['a gift','a topic'],tell:['a story','a joke'],catch:['the bus','the train'],find:['the key','a wallet'],reach:['the station','the village'],take:['a photo','a rest'],make:['tea','a cake'],give:['a gift','a speech'],get:['a ticket','a prize'],begin:['the lesson','the work'],finish:['the work','the exercise'],start:['the engine','the class'],win:['the match','the prize'],arrive:['at the station','at school'],live:['in Dhaka','in a village'],stay:['at home','in a hotel'],clean2:[]};
+const SYN_TAIL=[['every day','every morning','on Sundays','at home','in the evening','every week'],['now','at the moment','today','right now'],['','','~just','~already','this week','today'],['for two hours','since morning','for a long time','since 5 pm','for three days'],['yesterday','last week','last night','two days ago','last month'],['at 8 pm yesterday','when the bell rang','at this time yesterday','at noon yesterday'],['~already|before the class started','before the guests came','~already|when the bell rang'],['for an hour before the rain stopped','for two hours when the bell rang','for a long time before the exam'],['tomorrow','next week','next month','soon','tonight'],['at 9 am tomorrow','this time next week','at 6 pm tomorrow'],['by 5 pm','by Friday','by tomorrow','before the class starts'],['for two years by next month','for ten years by 2030','for three hours by 6 pm']];
+const SYN_S=['I','you','we','they','he','she','the boy','the girl','the children+','the teacher','the students+','the farmers+','the doctor','Rahim','Sumi','Karim','Tania','the birds+'];
+function synEx(t){
+  for(let i=0;i<30;i++){
+    const v=pick(Object.keys(SYN_VO).filter(k=>V[k]&&SYN_VO[k].length));
+    const o=pick(SYN_VO[v]);const tail=pick(SYN_TAIL[t]);const s=pick(SYN_S);
+    if(t>=5&&/^(rise|die)$/.test(v))continue;
+    return {s,v,o,tail,syn:true,bn:''};
+  }
+  return null;
+}
+function exOf(t,needBn){
+  if(!needBn&&Math.random()<0.7){const sx=synEx(t);if(sx)return sx;}
+  let l=D.EX[t];if(needBn)l=l.filter(e=>e.bn);return pick(l);
+}
+/* ---- persistent "already seen" memory so questions do not come back ---- */
+const SEEN_KEY='tm12_seen_v1';let HIST=null;
+function hh(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return (h>>>0).toString(36);}
+function histLoad(){if(HIST)return HIST;HIST=new Set();try{const a=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]');a.forEach(x=>HIST.add(x));}catch(e){}return HIST;}
+function histSave(){try{let a=[...HIST];if(a.length>3500)a=a.slice(a.length-3000);HIST=new Set(a);localStorage.setItem(SEEN_KEY,JSON.stringify(a));}catch(e){}}
+function histClear(){HIST=new Set();try{localStorage.removeItem(SEEN_KEY);}catch(e){}}
 function build(t,ex,pol,s,opts){return E.makeEx(t,pol||'a',ex,s,opts);}
 function sameEx(res){return res.verb+'|'+res.obj+'|'+res.tail;}
 
@@ -99,6 +121,61 @@ function whyText(res){ // Bangla explanation why sentence is correct
   if(res.verbForm&&(res.aux.length||res.pol!=='a'||t===0||t===4))parts.push(`Main verb “${res.main}” হলো ${FORM_BN[res.verbForm]||res.verbForm}।`);
   parts.push(`সূত্র (${POL_BN[res.pol]}): ${res.formula}`);
   return parts.join(' ');
+}
+
+/* ---------- structured (coloured) explanation ---------- */
+function whyBlocks(res){
+  try{
+    if(!res||!res.aux)return null;
+    const t=res.t,c=res.cls,S=res.subject,bl=[];const a0=res.aux[0];
+    bl.push({k:'tense',icon:'🕒',label:'Tense',text:`${T[t].en} · ${POL_BN[res.pol]}`});
+    if(D.TM[t]&&D.TM[t].rationale)bl.push({k:'when',icon:'💡',label:'কখন ব্যবহার হয়',text:D.TM[t].rationale});
+    bl.push({k:'subj',icon:'👤',label:'Subject',text:`“${S}” = ${PERSON[c]}`});
+    if(a0){
+      let why='';
+      if(['am','is','are'].includes(a0))why='I → am · He/She/It → is · You/We/They → are';
+      else if(['was','were'].includes(a0))why='I/He/She/It → was · You/We/They → were';
+      else if(['have','has'].includes(a0))why='He/She/It → has · বাকিরা → have';
+      else if(['do','does'].includes(a0))why='He/She/It → does · বাকিরা → do (Negative/Question-এ)';
+      else if(a0==='did')why='Past-এর Negative/Question-এ did; তারপর Verb আবার V1';
+      else if(a0==='had')why='Past Perfect-এ সবসময় had';
+      else why='will/shall Subject অনুযায়ী বদলায় না';
+      bl.push({k:'aux',icon:'🧩',label:'Helping verb',text:`“${res.aux.join(' ')}” — ${why}`});
+    }else if(t===0&&res.pol==='a'){
+      bl.push({k:'aux',icon:'🧩',label:'Helping verb',text:'লাগে না — Simple Present Affirmative-এ Verb নিজেই কাজ করে'});
+    }else if(t===4&&res.pol==='a'){
+      bl.push({k:'aux',icon:'🧩',label:'Helping verb',text:'লাগে না — Simple Past Affirmative-এ Verb-এর V2 বসে'});
+    }
+    if(res.verbForm)bl.push({k:'verb',icon:'✍️',label:'Main verb',text:`“${res.main}” = ${FORM_BN[res.verbForm]||res.verbForm}`+((t===0&&res.pol==='a'&&!res.aux.length)?(c==='sg'?' — একবচন Subject, তাই s/es':' — Subject I/You/We/They বা বহুবচন, তাই s/es নেই'):'')});
+    bl.push({k:'rule',icon:'📐',label:'Formula',text:res.formula,formula:true});
+    return bl;
+  }catch(e){return null;}
+}
+function fmlHtml(f){
+  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return String(f).split(/(\s*\+\s*)/).map(tok=>{const k=tok.trim();if(/^\+$/.test(k))return '<i>+</i>';
+    let c='o';if(/^(S|Subject)$/i.test(k))c='s';else if(/^(V1|V2|V3|V-ing|V1\+s\/es|Verb)/i.test(k))c='v';else if(/^(O|Object|Complement|Extra)$/i.test(k))c='o';else if(/^(am|is|are|was|were|have|has|had|will|shall|do|does|did|been|being|have\/has|am\/is\/are|was\/were|do\/does|will\/shall|had been|have been|has been|will have|will be|shall be|will have been|not|\.*)/i.test(k)&&k&&!/^(Object|Complement|Extra)/i.test(k))c='a';
+    return `<b class="fm ${c}">${esc(k)}</b>`;}).join(' ');
+}
+
+/* ---------- "prove it" question: why was the answer right? ---------- */
+const AUXR=[[['am','is','are'],'I → am · He/She/It → is · You/We/They → are'],[['was','were'],'I/He/She/It → was · You/We/They → were'],[['have','has'],'He/She/It → has · বাকিরা → have'],[['do','does'],'He/She/It → does · বাকিরা → do'],[['did'],'Past-এর Negative/Question-এ did; তারপর Verb আবার V1'],[['had'],'Past Perfect-এ সবসময় had'],[['will','shall'],'will/shall Subject অনুযায়ী বদলায় না']];
+function proofOf(res){
+  try{
+    if(!res||!res.aux)return null;
+    const kinds=['formula','tense'];if(res.aux.length)kinds.push('aux','aux');
+    const kind=pick(kinds);let correct,opts=[],prompt;
+    if(kind==='aux'){const a=res.aux[0];const row=AUXR.find(r=>r[0].includes(a));if(!row)return proofOf2(res,'formula');
+      prompt=`“${a}” কেন বসেছে? সঠিক কারণটি বাছাই করো।`;correct=row[1];opts=shuffle(AUXR.filter(r=>r!==row)).slice(0,3).map(r=>r[1]);}
+    else return proofOf2(res,kind);
+    const all=shuffle([correct,...opts]);return {kind,prompt,options:all,answer:all.indexOf(correct)};
+  }catch(e){return null;}
+}
+function proofOf2(res,kind){
+  const t=res.t;let correct,pool,prompt;
+  if(kind==='tense'){prompt='এই বাক্যটি কোন Tense-এ লেখা? প্রমাণ করো।';correct=T[t].en;pool=T.map(x=>x.en).filter(x=>x!==correct);}
+  else{prompt='বাক্যটি কোন Formula মেনে তৈরি হয়েছে?';correct=res.formula;pool=uniq(T.map((x,i)=>E.FORMULA[i][res.pol]).filter(x=>x!==correct));}
+  const all=shuffle([correct,...shuffle(pool).slice(0,3)]);return {kind,prompt,options:all,answer:all.indexOf(correct)};
 }
 function rememberPair(res){
   try{const ex={s:res.subjRaw,v:res.verb,o:res.obj,tail:res.tail};
@@ -225,7 +302,7 @@ function gen(type,t,tries){tries=tries||0;try{const q=G_[type](t);q.pdfFree=unde
 
 /* ---------- grading ---------- */
 function lessonTipFor(cat,t){return {cat,lesson:E.CAT_LESSON[cat],tense:t};}
-function finalizeFeedback(q,fb){fb.type=q.type;fb.t=q.t;fb.catBn=fb.cat?E.CAT_BN[fb.cat]:'';fb.catEn=fb.cat?E.CAT[fb.cat]:'';fb.tip=fb.cat?lessonTipFor(fb.cat,q.t):null;return fb;}
+function finalizeFeedback(q,fb){fb.type=q.type;fb.t=q.t;if(q.res&&!fb.blocks){fb.blocks=whyBlocks(q.res);}fb.catBn=fb.cat?E.CAT_BN[fb.cat]:'';fb.catEn=fb.cat?E.CAT[fb.cat]:'';fb.tip=fb.cat?lessonTipFor(fb.cat,q.t):null;return fb;}
 const GOOD=['Excellent!','Correct Answer!','Well Done!','Perfect!'];
 function grade(q,resp){
   const res=q.res;let score=0,fb={};
@@ -285,13 +362,13 @@ function buildQuestions(opts){
     ['e','m','h'].forEach(d=>{const pool=byD[d].length?shuffle(byD[d]):types;for(let i=0;i<need[d];i++)plan.push(pool[i%pool.length]);});
     plan=shuffle(plan);
   }else{plan=[];const pool=shuffle(types);for(let i=0;i<n;i++)plan.push(pool[i%pool.length]);plan=shuffle(plan);}
-  let ti=shuffle(tenses.slice());let k=0;
+  let ti=shuffle(tenses.slice());let k=0;const H=histLoad();
   for(const type of plan){let q=null,a=0;
-    while(!q&&a<40){const t=ti[k%ti.length];k++;a++;try{const c=gen(type,t);if(seen.has(c.key))continue;seen.add(c.key);q=c;}catch(e){}}
+    while(!q&&a<40){const t=ti[k%ti.length];k++;a++;try{const c=gen(type,t);if(seen.has(c.key))continue;if(a<30&&H.has(hh(c.key)))continue;seen.add(c.key);q=c;}catch(e){}}
     if(q)out.push(q);}
   while(out.length<n&&guard++<200){const type=pick(types),t=pick(tenses);try{const c=gen(type,t);if(!seen.has(c.key)){seen.add(c.key);out.push(c);}}catch(e){}}
   if(propo){const order={e:0,m:1,h:2};out.sort((a,b)=>order[a.diff]-order[b.diff]);}
-  return out.slice(0,n);
+  const fin=out.slice(0,n);fin.forEach(c=>H.add(hh(c.key)));histSave();return fin;
 }
 const SIMPLE=[0,4,8];
 const EXAMS=[
@@ -330,5 +407,5 @@ const ROUNDS=[{id:'quick',title:'Quick Check',n:5,types:['mcq','fill','identify'
  {id:'r2',title:'Practice Round 2',n:10,types:['b2e','toneg','toq','toaff','arrange','complete','buildformula','correct','matchbn','fill']},
  {id:'ch',title:'Challenge Round',n:10,types:['correct','findmistake','b2e','writeown','whytense','compare','buildformula','toq','toaff','complete']}];
 function buildRound(round,tenses,extra){const r=ROUNDS.find(x=>x.id===round);return buildQuestions(Object.assign({count:r.n,types:r.types,tenses,mixDiff:false},extra||{}));}
-G.TM_Q={gen,grade,similarOf,buildQuestions,buildExam,buildRound,EXAMS,examById,ROUNDS,LEVELS,TYPE_LABEL,TYPE_DIFF,corrupt,whyText,breakdown,acceptedFor,cardsOf,POL_BN,PERSON,FORM_BN,ALLTYPES,rememberPair};
+G.TM_Q={gen,grade,similarOf,buildQuestions,buildExam,buildRound,EXAMS,examById,ROUNDS,LEVELS,TYPE_LABEL,TYPE_DIFF,corrupt,proofOf,histClear,synEx,whyText,whyBlocks,fmlHtml,breakdown,acceptedFor,cardsOf,POL_BN,PERSON,FORM_BN,ALLTYPES,rememberPair};
 })(typeof window!=='undefined'?window:globalThis);
