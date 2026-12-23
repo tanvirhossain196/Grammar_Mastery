@@ -76,7 +76,7 @@ function resultsTable(list){if(!list.length)return '<div class="card muted">এ�
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Exam</th><th>Date</th><th>Score</th><th>%</th><th></th></tr></thead><tbody>${list.map(e=>`<tr><td>${esc(e.title)}</td><td class="small">${new Date(e.ts).toLocaleString()}</td><td>${e.score}/${e.max}</td><td><b>${e.pct}%</b> ${e.pct>=80?'✅':''}</td><td><a class="btn sm ghost" href="#review-${e.ts}">Review</a> <button class="btn sm ghost" data-img="${e.ts}">⬇ PNG</button></td></tr>`).join('')}</tbody></table></div>`;}
 P.resumeExam=a=>runExam(P.setPage(''),{...a,id:a.examId})
 function runExam(m,c){m.innerHTML='';const wrap=h('div',{id:'qroot'});m.appendChild(wrap);
-  window.__runnerHold=Runner(wrap,{questions:c.questions,mode:'exam',title:c.title,src:'exam',examId:c.id,timerSec:c.timerSec,writeOnly:c.writeOnly,resume:c.resume||null,onFinish:(rec)=>{P.refreshChrome();location.hash='#result-'+rec.ts;}});
+  window.__runnerHold=Runner(wrap,{questions:c.questions,mode:'exam',title:c.title,src:'exam',sourceId:c.sourceId,examId:c.id,timerSec:c.timerSec,writeOnly:c.writeOnly,resume:c.resume||null,onFinish:(rec)=>{P.refreshChrome();location.hash='#result-'+rec.ts;}});
   P._cleanup=()=>{if(window.__runnerHold){window.__runnerHold.destroy();window.__runnerHold=null;}};}
 P.runStandard=function(id,n){const sp=Q.examById(id);if(!sp)return;ST.S.paused=null;try{history.replaceState(null,'','#exam-'+id);}catch(e){}
   const m=P.setPage(html('<div></div>'));const base=sp.count||20;runExam(m,{id,title:sp.title+(n!==base?' ('+n+' Q)':''),questions:Q.buildExam(id,{count:n}),timerSec:0,writeOnly:sp.writeOnly});};
@@ -112,14 +112,34 @@ P.result=function(ts,review){
   <div class="grid g2" style="margin-top:16px"><div class="card"><h3 style="margin-top:0">Difficulty</h3>${CH.hbars([['Easy','e','#10B981'],['Medium','m','#2563EB'],['Hard','h','#7C3AED']].map(x=>({l:x[0]+` (${dif[x[1]][1]})`,v:dif[x[1]][1]?Math.round(dif[x[1]][0]/dif[x[1]][1]*100):null,c:x[2]})),{label:'Score by difficulty'})}</div>
   <div class="card"><h3 style="margin-top:0">By tense</h3>${CH.hbars(tt.map((x,i)=>({l:T[i].en,v:x[1]?Math.round(x[0]/x[1]*100):null,c:col(T[i].grp)})).filter(x=>x.v!==null),{label:'Score by tense'})}</div></div>
   ${Object.keys(cats).length?`<div class="card" style="margin-top:16px"><h3 style="margin-top:0">Mistake categories in this exam</h3>${Object.entries(cats).map(([c,n])=>`<span class="chip">${esc(E.CAT_BN[c]||c)} · ${n}</span> `).join('')}</div>`:''}
-  ${P._mistakeAnalysis(rec)}
+  ${rec.questions?.[0]?.type==='bangla'?'':P._mistakeAnalysis(rec)}
   ${PasteReport.panel(rec,d)}<h2>Question review · প্রশ্ন পর্যালোচনা</h2><div class="row"><button class="btn sm ghost" id="rv-all">All</button><button class="btn sm ghost" id="rv-wrong">Only mistakes</button></div><div id="rv">${d.map((x,i)=>reviewItem(x,i,rec)).join('')}</div>`));
   const f=(w)=>m.querySelectorAll('#rv .rv').forEach(el=>el.style.display=(w&&el.dataset.ok==='1')?'none':'');
-  m.querySelectorAll('[data-sim]').forEach(b=>b.onclick=()=>{const x=d[+b.dataset.sim];try{P.launch('Similar question',[Q.gen(x.type,x.t>=0?x.t:0)],{src:'similar',back:'#result-'+rec.ts});}catch(e){toast('Could not build a similar question');}});
+  m.querySelectorAll('[data-sim]').forEach(b=>b.onclick=()=>{const x=d[+b.dataset.sim];try{P.launch('Similar question',[rec.questions?.[+b.dataset.sim]||Q.gen(x.type,x.t>=0?x.t:0)],{src:'similar',back:'#result-'+rec.ts});}catch(e){toast('Could not build a similar question');}});
   const rn=m.querySelector('#rs-new');if(rn)rn.onclick=()=>P.runStandard(rec.id,+m.querySelector('#rs-n').value);
   m.querySelector('#rt-img').onclick=async()=>{const b=m.querySelector('#rt-img');b.disabled=true;await P.saveResultImage(rec);b.disabled=false;};
-  const rm=m.querySelector('#rt-mine');if(rm)rm.onclick=()=>{const qs=[];d.filter(x=>!x.correct).slice(0,20).forEach(x=>{try{qs.push(Q.gen(x.type,x.t>=0?x.t:0));}catch(e){}});if(!qs.length){toast('Nothing to retake');return;}P.launch('Retake: my mistakes',qs,{src:'retake',back:'#result-'+rec.ts});};
-  m.querySelector('#rv-all').onclick=()=>f(false);m.querySelector('#rv-wrong').onclick=()=>f(true);if(wrong.length)f(true);
+  const rm=m.querySelector('#rt-mine');if(rm)rm.onclick=()=>{const qs=[];d.filter(x=>!x.correct).slice(0,20).forEach(x=>{try{qs.push(rec.questions?.[d.indexOf(x)]||Q.gen(x.type,x.t>=0?x.t:0));}catch(e){}});if(!qs.length){toast('Nothing to retake');return;}P.launch('Retake: my mistakes',qs,{src:'retake',back:'#result-'+rec.ts});};
+  m.querySelector('#rv-all').onclick=()=>f(false);m.querySelector('#rv-wrong').onclick=()=>f(true);if(wrong.length&&rec.questions?.[0]?.type!=='bangla')f(true);
+  if(rec.questions?.[0]?.type==='bangla'){
+    m.querySelectorAll('#rv .rv').forEach((row,i)=>{
+      const a=document.createElement('a')
+      a.className='btn ghost sm'
+      const fb=d[i]
+      row.innerHTML=`<strong>প্রশ্ন ${i+1} · ${fb.correct?'✓ সঠিক':'✕ ভুল'} · ${fb.score}/১</strong><h3>${esc(fb.stem)}</h3><p>তোমার উত্তর · ${esc(fb.yours)}</p><b>সঠিক উত্তর · ${esc(fb.answer)}</b><p>${esc(fb.why)}</p>`
+      a.href='#bangla-'+rec.questions[i].unit
+      a.textContent='পাঠ দেখো · '+BN_CONTENT[rec.questions[i].unit].title
+      row.append(a)
+    })
+    m.querySelector('.grid.g2')?.remove()
+    m.querySelector('#rt-img').insertAdjacentHTML('beforebegin','<a class="btn ghost" href="#bangla">বাংলা ব্যাকরণ</a><a class="btn ghost" href="#bnhistory">সব ফলাফল</a>')
+  }
+  if(rec.questions?.[0]?.guide!=null){
+    m.querySelector('.grid.g2')?.remove()
+    m.querySelectorAll('#rv .rv').forEach((row,i)=>{
+      const q=rec.questions[i]
+      if(q.marked)row.querySelector('div.en').innerHTML=Guide.rich(q.marked)
+    })
+  }
 };
 function reviewItem(x,i,rec){const ok=x.correct;const tip=x.tip&&ST.lessonById(x.tip.lesson);
   return `<div class="card rv" data-ok="${ok?1:0}" style="margin:10px 0;border-left:6px solid ${ok?'var(--green)':x.partial?'var(--orange)':'var(--red)'}"><div class="row"><b>Q${i+1}${rec.pasteQuestions?.includes(i+1)?" · Pasted":""}</b><span class="chip">${esc(Q.TYPE_LABEL[x.type]||x.type)}</span>${x.t>=0&&T[x.t]?`<span class="chip">${esc(T[x.t].en)}</span>`:''}<span class="chip">${x.diff==='e'?'Easy':x.diff==='h'?'Hard':'Medium'}</span><span class="sp"></span><b>${Math.round(x.score*100)/100} / 1</b></div>
@@ -144,7 +164,7 @@ P.examImage=async function(rec){
   const pasteLines=PasteReport.lines(rec),W=1080,H=pasteLines.length*34+Math.max(1500,820+tr.length*46+cl.length*44+120);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.fillStyle='#EDF3F1';x.fillRect(0,0,W,H);
   let g=x.createLinearGradient(0,0,W,260);g.addColorStop(0,'#0B4744');g.addColorStop(1,'#14867C');x.fillStyle=g;x.fillRect(0,0,W,260);
-  x.fillStyle='#F59E0B';x.beginPath();x.roundRect(40,36,64,64,18);x.fill();x.fillStyle='#3b2600';x.font=`800 30px ${FF}`;x.textAlign='center';x.fillText('NG',72,80);
+  x.fillStyle='#F59E0B';x.beginPath();x.roundRect(40,36,64,64,18);x.fill();x.fillStyle='#3b2600';x.font=`800 30px ${FF}`;x.textAlign='center';const logo=document.querySelector('#topbar .logo');if(logo?.naturalWidth)x.drawImage(logo,40,36,64,64);else x.fillText('NG',72,80);
   x.textAlign='left';x.fillStyle='#fff';x.font=`800 34px ${FF}`;x.fillText('Ninja Grammar',124,64);x.font=`500 20px ${FF}`;x.fillStyle='#cfe6e3';x.fillText('Test Result Card',124,94);
   await drawWho(x,W,66,pr,FF);x.fillStyle='#fff';x.font=`800 44px ${FF}`;x.fillText(rec.title,40,180,995);x.font=`500 22px ${FF}`;x.fillStyle='#cfe6e3';x.fillText(pr.name+'  ·  '+new Date(rec.ts).toLocaleDateString(),40,222);
   const pass=rec.pct>=80;x.fillStyle='#fff';x.beginPath();x.roundRect(40,290,1000,230,26);x.fill();
@@ -191,7 +211,7 @@ function labFree(){
 /* ---------- My Mistakes (category > chapter > item) ---------- */
 const CAT_COL={tense:'#2563EB',aux:'#F59E0B',verbform:'#10B981',agree:'#7C3AED',missaux:'#EA580C',order:'#DB2777',neg:'#DC2626',qform:'#0891B2',sincefor:'#4F46E5',trans:'#0F766E',spell:'#64748B'};
 function mistakeGroups(list){const byCh={};list.forEach(m=>{const ch=ST.mistakeChapter(m);((byCh[ch]=byCh[ch]||{})[m.cat]=byCh[ch][m.cat]||[]).push(m);});
-  return Object.entries(byCh).map(([ch,cats])=>({ch,l:ch.startsWith("topic-")?{id:ch,kind:"guide",title:GUIDE[+ch.slice(6)].title,n:GUIDE[+ch.slice(6)].chapter}:ST.lessonById(ch),cats,n:Object.values(cats).reduce((a,b)=>a+b.length,0)})).sort((a,b)=>b.n-a.n);}
+  return Object.entries(byCh).map(([ch,cats])=>({ch,l:ch.startsWith("bangla-")?{id:ch,kind:"guide",title:BN_CONTENT[+ch.slice(7)].title,n:+ch.slice(7)+1}:ch.startsWith("topic-")?{id:ch,kind:"guide",title:GUIDE[+ch.slice(6)].title,n:GUIDE[+ch.slice(6)].chapter}:ST.lessonById(ch),cats,n:Object.values(cats).reduce((a,b)=>a+b.length,0)})).sort((a,b)=>b.n-a.n);}
 const short=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t;};
 P.mistakes=function(){
   const S=ST.S;if(P._mc==null)P._mc='all';if(P._mh==null)P._mh=false;

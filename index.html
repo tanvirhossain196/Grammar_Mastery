@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ninja Grammar</title>
@@ -16,7 +17,7 @@
 <div id="app" class="app">
   <header class="topbar" id="topbar">
     <button class="icon-btn" id="btn-menu" aria-label="Menu">☰</button>
-    <a class="brand" href="#home"><span class="logo">NG</span><span class="brand-t"><b>Ninja Grammar</b></span></a>
+    <a class="brand" href="#home"><img class="logo" src="logo.svg" alt="Ninja Grammar"><span class="brand-t"><b>Ninja Grammar</b></span></a>
     <form class="search" id="search-form" autocomplete="off"><input id="search-input" type="search" placeholder="Search tense, rule, keyword… (টেন্স / নিয়ম খোঁজো)" aria-label="Search"><div id="search-results" class="search-results" hidden></div></form>
     <div class="top-actions">
       <span class="chip streak" id="top-streak" title="Learning streak">🔥 0</span>
@@ -55,6 +56,7 @@
 <script src="js/design.js"></script>
 <script src="js/portrait.js"></script>
 <script src="js/study-time.js"></script>
-<script src="js/app.js"></script>
+<script src="js/bangla-data.js"></script><script src="js/bn-depth.js"></script><script src="js/bangla.js"></script>
+<script src="js/tests.js"></script><script src="js/app.js"></script>
 </body>
 </html>

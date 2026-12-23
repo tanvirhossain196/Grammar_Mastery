@@ -15,7 +15,7 @@ const StudyTime=(()=>{
    const q=m.querySelector('.qhead[data-mode]')
    if(q)return q.dataset.mode==='exam'?2:1
    if(m.querySelector('.vq-big'))return 1
-   return m.querySelector('.reader,#btn-done,#v-done')?0:-1
+   return m.querySelector('.bn-read,.reader,#btn-done,#v-done')?0:-1
  }
  function tick(flush=false){
    const now=Date.now(), next=detect()

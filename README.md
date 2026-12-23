@@ -51,3 +51,11 @@ See CONTENT-AUDIT.md for extraction notes and the page index. Keep the source di
 Open Contexts and choose a category. Swipe either row or use the arrows to find a category or topic. Continue restores saved reading progress.
 Practice and exam reports count distinct questions with detected paste events. Repeated pastes on one question count once. Older records with only a paste flag cannot identify the questions. Paste events alone do not establish misconduct.
 Translation grading is rule-based and may miss other valid paraphrases. Run node tests/translation.js from the project root to check the two reported examples and their negation controls.
+
+## Test history and topic exams
+Use #history for completed attempts and #postests for Parts of Speech. #learn opens the 12 tenses and #course retains all 26 chapters. Each new attempt gets its own saved session. Attempt numbers group results by category and test title. A new attempt from history reuses the stored set. Older records without saved questions support review only where answers exist.
+The 256 original exercises are supplemented by 15 original questions on pronouns, conjunctions and interjections. These additional exercises are separate from the PDF lessons.
+Guest data is browser-local and subject to storage limits. For account sync use server.py with a persistent database. Keep the same origin and database on upgrades. Run python tests/test_history.py with the app on port 8080 and Playwright with Chromium installed.
+
+## বাংলা ব্যাকরণ
+Open #bangla to start the 28 lessons. #bnhistory filters completed tests. Each lesson includes four study steps, a comparison chart, worked examples and six questions with immediate explanations. All answers appear in the final review. The 5 stage tests and the 25-question mixed test draw from 168 MCQs. The separate 12 short written questions use specific answer keys. All are original practice materials, not official board or admission questions. This starter course is not a complete syllabus. Existing account and guest storage rules apply.

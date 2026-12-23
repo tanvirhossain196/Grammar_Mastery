@@ -10,6 +10,11 @@ const Ninja=(()=>{
    const a=ST.S.pending?.[k]
    if(!a)return
    const entry={kind:a.kind,title:a.title,ts:r.ts||Date.now(),score:r.score,max:r.max,pct:r.pct,pasted:r.pasted,pasteQuestions:r.pasteQuestions,pasteUnknown:r.pasteUnknown}
+   if(a.kind==='Learn'||a.kind==='Word test'){
+     entry.questions=a.questions||a.qs
+     entry.scope=a.scope;entry.mode=a.mode;entry.src=a.src
+     if(a.kind==='Learn')entry.notes=entry.questions.map((q,i)=>r.checked[i]?.why||'')
+   }
    if(a.kind==='Learn')entry.answers=r.qs.map((q,i)=>[q.stem||q.prompt,r.checked[i].yours,r.checked[i].answer,r.checked[i].correct])
    if(a.kind==='Word test')entry.answers=r.log.map(x=>[x.q.big,x.picked,x.q.options[x.q.answer],x.ok])
    ;(ST.S.history??=[]).unshift(entry)
@@ -23,7 +28,7 @@ const Ninja=(()=>{
      block.className='ng-grid'
      block.innerHTML=['Learn','Exam','Word test'].map(kind=>{
        const rows=(ST.S.history||[]).filter(h=>h.kind===kind&&h.max)
-       return `<article class="card"><span class="chip">${kind}</span><h3>${rows.length} completed</h3>${rows.reduce((a,r)=>a+r.score,0)} / ${rows.reduce((a,r)=>a+r.max,0)} marks</article>`
+       return `<article class="card"><span class="chip">${kind==='Learn'?'Practice':kind}</span><h3>${rows.length} completed</h3>${rows.reduce((a,r)=>a+r.score,0)} / ${rows.reduce((a,r)=>a+r.max,0)} marks</article>`
      }).join('')
      main().querySelector('h1')?.after(block)
    }
@@ -67,9 +72,9 @@ const Ninja=(()=>{
    const history=ST.S.history||[]
    const panel=document.createElement('section')
    panel.innerHTML=`<div class="row"><h2>Continue Learning</h2><div class="sp"></div><div class="row" id="account"></div></div>
-   <div class="ng-grid">${open.map(([k,a])=>`<article class="card"><span class="chip">${esc(a.kind==='Grammar context'?'Parts of Speech':a.kind)}</span><h3>${esc(a.title)}</h3><div class="progress"><i style="width:${a.pct}%"></i></div><p class="small">${a.pct}% · ${a.page?'p. '+a.page+' · ':''}${new Date(a.ts).toLocaleString()}</p><a class="btn" href="#continue-${encodeURIComponent(k)}">Continue →</a></article>`).join('')}</div>
+   <div class="ng-grid">${open.map(([k,a])=>`<article class="card"><span class="chip">${esc(a.kind==='Grammar context'?'Parts of Speech':a.kind==='Learn'?'Practice':a.kind)}</span><h3>${esc(a.title)}</h3><div class="progress"><i style="width:${a.pct}%"></i></div><p class="small">${a.pct}% · ${a.page?'p. '+a.page+' · ':''}${new Date(a.ts).toLocaleString()}</p><a class="btn" href="#continue-${encodeURIComponent(k)}">Continue →</a></article>`).join('')}</div>
    ${open.length?'':'<p class="muted">Your unfinished lessons and tests will appear here.</p>'}
-   <details><summary>Learning History · ${history.length}</summary><div class="ng-grid">${history.map(a=>`<article class="card"><span class="chip">${esc(a.kind==='Grammar context'?'Parts of Speech':a.kind)}</span><h3>${esc(a.title)}</h3>${a.max?a.score+'/'+a.max+' marks · ':''}${new Date(a.ts).toLocaleString()}${a.answers?`<details><summary>Review answers</summary><small>${PasteReport.summary(a)}</small>${a.answers.map(([prompt,yours,right,ok],j)=>`<p><b>Q${j+1} ${a.pasteQuestions?.includes(j+1)?"· Pasted · ":""}${ok?'✓':'✗'} ${esc(prompt)}</b><br>${esc(yours)}${ok?'':'<br>Correct · '+esc(right)}</p>`).join('')}</details>`:''}${a.kind==='Exam'?`<small>${PasteReport.summary(a)}</small><p><a href="#result-${a.ts}">Review answers →</a></p>`:''}</article>`).join('')}</div></details>`
+   <details><summary>Learning History · ${history.length}</summary><div class="ng-grid">${history.map(a=>`<article class="card"><span class="chip">${esc(a.kind==='Grammar context'?'Parts of Speech':a.kind==='Learn'?'Practice':a.kind)}</span><h3>${esc(a.title)}</h3>${a.max?a.score+'/'+a.max+' marks · ':''}${new Date(a.ts).toLocaleString()}${a.answers?`<details><summary>Review answers</summary><small>${PasteReport.summary(a)}</small>${a.answers.map(([prompt,yours,right,ok],j)=>`<p><b>Q${j+1} ${a.pasteQuestions?.includes(j+1)?"· Pasted · ":""}${ok?'✓':'✗'} ${esc(prompt)}</b><br>${esc(yours)}${ok?'':'<br>Correct · '+esc(right)}</p>`).join('')}</details>`:''}${a.kind==='Exam'?`<small>${PasteReport.summary(a)}</small><p><a href="#result-${a.ts}">Review answers →</a></p>`:''}</article>`).join('')}</div></details>`
    main().querySelector('.hero').after(panel)
    Sync.controls(panel.querySelector('#account'))
  }

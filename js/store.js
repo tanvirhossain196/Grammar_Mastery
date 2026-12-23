@@ -8,7 +8,7 @@ let S=blank();let ok=true;
 function load(){try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);S=Object.assign(blank(),p);}}catch(e){ok=false;}return S;}
 let timer=null;
 function save(){clearTimeout(timer);timer=setTimeout(flush,150);}
-function flush(){try{const json=JSON.stringify(S);if(Sync.online)Sync.save(json);else localStorage.setItem(KEY,json);}catch(e){ok=false;}}
+function flush(){try{const json=JSON.stringify(S);if(Sync.online)Sync.save(json);else localStorage.setItem(KEY,json);}catch(e){if(ok)window.TM_UI?.toast('Storage full · নতুন ফল সেভ হয়নি। রিপোর্ট ডাউনলোড করে রাখুন।');ok=false;}}
 const dk=(d)=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 /* lessons */
 const LESSONS=[];
@@ -26,7 +26,7 @@ function chapterOf(q,src,cat){
   return E.CAT_LESSON[cat]||'comparison';}
 const WHERE={lab:'Sentence Lab',pdfex:'Practice Exercises (PDF)',retake:'Mistake retake',mixed:'Mixed practice',verbs:'Verb Forms practice',similar:'Similar question',exam:'Exam',practice:'Practice'};
 function whereOf(src,label){if(label)return label;if(/^r:/.test(src||''))return 'Lesson practice';if(/^tp:/.test(src||''))return 'Tense practice';return WHERE[src]||'Practice';}
-function mistakeChapter(m){if(m.guideQuestion)return "topic-"+m.guideQuestion.guide;return m.ch&&lessonById(m.ch)?m.ch:chapterOf(m,m.src,m.cat);}
+function mistakeChapter(m){if(m.guideQuestion?.type==="bangla")return "bangla-"+m.guideQuestion.unit;if(m.guideQuestion)return "topic-"+m.guideQuestion.guide;return m.ch&&lessonById(m.ch)?m.ch:chapterOf(m,m.src,m.cat);}
 function record(q,fb,src,label){
   const sc=fb.score||0;const day=dk();
   S.attempts.push({ts:Date.now(),t:q.t,type:q.type,sc,cat:fb.correct?null:fb.cat,src:src||'practice'});
@@ -34,7 +34,7 @@ function record(q,fb,src,label){
   S.activity[day]=(S.activity[day]||0)+1;
   if(sc<1){
     const cat=fb.cat||'tense';
-    S.mistakes.push({guideQuestion:q.guide!=null?q:undefined,id:Date.now()+''+Math.floor(Math.random()*999),ts:Date.now(),t:q.t,type:q.type,cat,ch:chapterOf(q,src,cat),src:src||'practice',where:whereOf(src,label),yours:String(fb.yours||'').slice(0,240),answer:String(fb.answer||'').slice(0,240),prompt:q.prompt,stem:q.stem||'',bn:fb.bn||'',why:String(fb.why||'').slice(0,500),rule:fb.rule||'',fixed:false});
+    S.mistakes.push({guideQuestion:q.type==="bangla"||q.guide!=null?q:undefined,id:Date.now()+''+Math.floor(Math.random()*999),ts:Date.now(),t:q.t,type:q.type,cat,ch:chapterOf(q,src,cat),src:src||'practice',where:whereOf(src,label),yours:String(fb.yours||'').slice(0,240),answer:String(fb.answer||'').slice(0,240),prompt:q.prompt,stem:q.stem||'',bn:fb.bn||'',why:String(fb.why||'').slice(0,500),rule:fb.rule||'',fixed:false});
     if(S.mistakes.length>1600)S.mistakes=S.mistakes.slice(-1500);
   } else if(q.fromMistake){const m=S.mistakes.find(x=>x.id===q.fromMistake);if(m)m.fixed=true;}
   save();

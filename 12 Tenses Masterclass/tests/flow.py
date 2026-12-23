@@ -1,0 +1,40 @@
+from test import *
+import time
+name='test'+str(int(time.time()))
+def sync(p):
+ p.wait_for_function("async()=>{let d=await (await fetch('/api',{method:'POST',headers:{'X-Ninja':'1','Content-Type':'application/json'},body:JSON.stringify({op:'load'})})).json();return JSON.stringify(d.state)===JSON.stringify(TM_STORE.S)}",timeout=15000)
+def auth(p,op):
+ p.click('#account button');p.fill('#user',name);p.fill('#pw','test-phrase')
+ p.click('[data-account='+op+']')
+ p.wait_for_selector('#account button:text("Log out")')
+p.click('#account button');p.fill('#user',name);p.fill('#pw','test-phrase');p.click('[data-account=register]');p.wait_for_selector('#account button:text("Log out")')
+go('lab');p.click('[data-lv="1"]')
+p.fill('#ans-in','Test')
+p.dispatch_event('#ans-in','paste')
+p.click('text=Submit answer')
+assert not p.locator('.fb').count() and not ev('TM_STORE.S.attempts.length')
+sync(p);p.reload();p.wait_for_selector('button:text("Prove It")')
+go('home');p.click('a[href^="#continue-"]')
+p.click('button:text("Prove It")')
+assert ev('TM_STORE.S.attempts.length')==1
+ev("""()=>{for(let i=1;i<10;i++){
+ const btn=()=>document.querySelector('.qbox .row:last-child button').click()
+ btn();let a=document.querySelector('#ans-in');a.value=Object.values(TM_STORE.S.pending)[0].questions[i].accepted[0];a.dispatchEvent(new Event('input'));btn();btn()
+}document.querySelector('.qbox .row:last-child button').click()}""")
+print('practice',p.inner_text('#main')[:145])
+sync(p)
+go('exam-identify');p.select_option('#ex-n','10');p.click('#ex-go');p.click('.opt >> nth=0');p.click('text=Submit & next')
+assert not p.locator('.fb,.opt.ok,.opt.no').count()
+sync(p)
+r=page();auth(r,'login')
+r.click('a[href^="#continue-"]');print('resume',r.inner_text('.qhead'))
+assert '2 / 10' in r.inner_text('.qhead')
+r.keyboard.press('ArrowLeft');assert '2 / 10' in r.inner_text('.qhead')
+r.evaluate("""()=>{for(let i=1;i<10;i++){document.querySelector('.opt').click();document.querySelector('.qbox .row:last-child button').click()}}""")
+r.wait_for_selector('#rt-img')
+sync(r)
+print('exam',r.inner_text('#main')[:190],r.evaluate('async()=> (await TM_PAGES.examImage(TM_STORE.S.exams[0])).height'))
+r.click('#side a[href="#home"]');r.wait_for_selector('#account button');assert r.locator('a[href^="#continue-"]').count()==0
+print('history',r.evaluate('TM_STORE.S.history.length'))
+r.click('#account button');r.click('[data-account=logout]');r.wait_for_selector('#ob-name')
+print('logout ok')

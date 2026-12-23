@@ -192,7 +192,7 @@ function breakdown(res){
 let QID=0;
 function mk(type,t,o){return Object.assign({id:'q'+(++QID),type,t,diff:null,kind:'choice',key:type+'|'+t},o);}
 const TYPE_DIFF={mcq:'e',fill:'e',identify:'e',b2e:'m',e2b:'e',correct:'h',findmistake:'h',helpverb:'e',verbform:'e',arrange:'m',buildformula:'m',toneg:'m',toq:'m',toaff:'m',chooseformula:'m',matchformula:'m',matchbn:'e',complete:'m',writeown:'h',whytense:'h',compare:'h',person:'e',svo:'e'};
-const TYPE_LABEL={mcq:'MCQ — সঠিক উত্তর বাছাই',fill:'Fill in the blank',identify:'Identify the tense',b2e:'Bangla → English',e2b:'English → Bangla',correct:'Correct the sentence',findmistake:'Find the mistake',helpverb:'Choose the helping verb',verbform:'Select the verb form',arrange:'Arrange the words',buildformula:'Build with a formula',toneg:'Affirmative → Negative',toq:'Affirmative → Question',toaff:'Negative → Affirmative',chooseformula:'Choose the formula',matchformula:'Match tense with formula',matchbn:'Match English with Bangla',complete:'Complete the sentence',writeown:'Write your own sentence',whytense:'Why this tense?',compare:'Tense comparison',person:'Person & number',svo:'Subject, verb, object'};
+const TYPE_LABEL={bangla:"বাংলা ব্যাকরণ",context:"Parts of Speech",mcq:'MCQ — সঠিক উত্তর বাছাই',fill:'Fill in the blank',identify:'Identify the tense',b2e:'Bangla → English',e2b:'English → Bangla',correct:'Correct the sentence',findmistake:'Find the mistake',helpverb:'Choose the helping verb',verbform:'Select the verb form',arrange:'Arrange the words',buildformula:'Build with a formula',toneg:'Affirmative → Negative',toq:'Affirmative → Question',toaff:'Negative → Affirmative',chooseformula:'Choose the formula',matchformula:'Match tense with formula',matchbn:'Match English with Bangla',complete:'Complete the sentence',writeown:'Write your own sentence',whytense:'Why this tense?',compare:'Tense comparison',person:'Person & number',svo:'Subject, verb, object'};
 function setDiff(q,t){let d=TYPE_DIFF[q.type];if(d==='e'&&[3,7,9,10,11].includes(t))d='m';q.diff=d;return q;}
 function choiceQ(type,t,res,prompt,opts,ansIdx,extra){
   const order=shuffle(opts.map((o,i)=>i));const options=order.map(i=>opts[i]);const answer=order.indexOf(ansIdx);
@@ -327,6 +327,7 @@ function translate(q,resp){
   return E.checkSentence(normal(resp||''),variants,q.t,{strict:true})
 }
 function grade(q,resp){
+  if(q.type==="bangla")return Bangla.grade(q,resp)
   if(q.guide!=null)return Guide.grade(q,resp)
   if(q.freeLab||q.bnWrite){
     const normBn=x=>x.normalize('NFC').replace(/[।.!?,]/g,'').trim().replace(/\s+/g,' ').replace(/^ও /,'সে ').replace(/প্রত্যেক দিন/g,'প্রতিদিন').replace(/প্রতি দিন/g,'প্রতিদিন')

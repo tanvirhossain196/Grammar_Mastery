@@ -38,9 +38,9 @@ const FF="'Hind Siliguri','Inter',sans-serif";
 async function reportCard(){
   try{await Promise.race([Promise.all([document.fonts.load("700 20px 'Hind Siliguri'"),document.fonts.load("700 20px 'Inter'")]),new Promise(r=>setTimeout(r,1500))]);}catch(e){}
   const st=ST.stats(),S=ST.S,p=S.profile||{name:'Learner'};const W=1080,H=1500;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  const gr=x.createLinearGradient(0,0,W,300);gr.addColorStop(0,'#101B3D');gr.addColorStop(.6,'#2b2f8f');gr.addColorStop(1,'#7C3AED');
+  const gr=x.createLinearGradient(0,0,W,300);gr.addColorStop(0,'#073e3b');gr.addColorStop(.6,'#0a615a');gr.addColorStop(1,'#108278');
   x.fillStyle='#F5F7FF';x.fillRect(0,0,W,H);x.fillStyle=gr;x.fillRect(0,0,W,310);
-  x.fillStyle='#fff';x.font=`800 44px ${FF}`;x.fillText('Ninja Grammar',60,92);x.font=`500 24px ${FF}`;x.fillStyle='#dfe4ff';x.fillText('Progress Report Card · অগ্রগতির প্রতিবেদন',60,132);
+  x.fillStyle='#fff';x.font=`800 44px ${FF}`;const logo=document.querySelector('#topbar .logo');if(logo?.naturalWidth)x.drawImage(logo,60,42,64,64);x.fillText('Ninja Grammar',146,92);x.font=`500 24px ${FF}`;x.fillStyle='#dfe4ff';x.fillText('Progress Report Card · অগ্রগতির প্রতিবেদন',60,132);
   // avatar
   const img=await loadImg(p.photo);x.save();x.beginPath();x.arc(120,222,52,0,7);x.clip();if(img){x.drawImage(img,68,170,104,104);}else{x.fillStyle='#fff';x.fillRect(68,170,104,104);x.fillStyle='#7C3AED';x.font=`800 52px ${FF}`;x.textAlign='center';x.fillText((p.name||'L')[0].toUpperCase(),120,240);x.textAlign='left';}x.restore();
   x.fillStyle='#fff';x.font=`700 40px ${FF}`;x.fillText(p.name||'Learner',200,222);x.font=`500 22px ${FF}`;x.fillStyle='#dfe4ff';x.fillText(`Level: ${ST.levelName(st)} · ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}`,200,262);

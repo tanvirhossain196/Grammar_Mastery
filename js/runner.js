@@ -74,7 +74,7 @@ function Runner(root,cfg){
   function snapshot(){return {idx,resp,flags,checked,recorded,remaining,elapsed,submitted,pasted,pasteQuestions,pasteUnknown,proofs}}
   function persist(){
     if(done)return
-    Ninja.put(key,{kind,attempt,title:cfg.title,src:cfg.src,back:cfg.back,examId:cfg.examId,questions:qs,writeOnly:cfg.writeOnly,state:snapshot(),pct:Math.floor(100*(idx+(checked[idx]?1:0))/N)})
+    Ninja.put(key,{kind,attempt,title:cfg.title,src:cfg.src,back:cfg.back,sourceId:cfg.sourceId,examId:cfg.examId,questions:qs,writeOnly:cfg.writeOnly,state:snapshot(),pct:Math.floor(100*(idx+(checked[idx]?1:0))/N)})
   }
   root.oninput=()=>{if(!done&&!submitted)persist()}
   root.onpaste=e=>{if(!done&&!submitted&&e.target.matches('#ans-in')){if(!pasteQuestions.includes(idx+1)){
@@ -103,7 +103,21 @@ function Runner(root,cfg){
     const ctl=h('div',{class:'row',style:'margin-top:16px'});
     box.appendChild(ctl)
     const button=(text,onclick)=>ctl.appendChild(h('button',{class:'btn',text,onclick}))
-    if(exam)button(idx+1===N?'Submit & finish':'Submit & next',check)
+    if(exam&&q.type==='bangla'){
+      const fb=checked[idx]
+      fbBox.textContent='উত্তর বেছে বা লিখে জমা দাও। এখানেই কারণ দেখতে পাবে।'
+      if(!fb)button('উত্তর জমা দাও',check)
+      else{
+        ctl.remove()
+        fbBox.setAttribute('role','status')
+        fbBox.innerHTML=`<div class="bn-feedback ${fb.correct?'right':'wrong'}"><h3>${fb.correct?'✓ সঠিক উত্তর':'✕ ভুল উত্তর'} · ${fb.score?"১":"০"}/১</h3><p>তোমার উত্তর · ${esc(fb.yours)}</p><b>সঠিক উত্তর · ${esc(fb.answer)}</b><h4>কেন?</h4><p>${esc(fb.why)}</p><details><summary>নিয়ম দেখো · ${esc(fb.rule)}</summary><p>${esc(BN_CONTENT[q.unit].rule)}</p></details></div>`
+        fbBox.appendChild(h('button',{class:'btn bn-next',text:idx+1===N?'পুরো ফলাফল দেখো →':'পরের প্রশ্ন →',onclick:()=>{
+          if(done||!checked[idx])return
+          if(idx+1===N){if(exam)idx++;return finish()}
+          submitted=false;idx++;render();window.scrollTo(0,0)
+        }}))
+      }
+    }else if(exam)button(idx+1===N?'Submit & finish':'Submit & next',check)
     else if(checked[idx])button(idx+1===N?'Finish':'Next →',next).disabled=!!proofs[idx]&&!proofs[idx].done
     else if(submitted)button('Prove It',prove)
     else button('Submit answer',check)
@@ -111,7 +125,7 @@ function Runner(root,cfg){
     root.appendChild(shell||wrap);
     if(!checked[idx]){const fi=root.querySelector('#ans-in');if(fi&&innerWidth>700)setTimeout(()=>fi.focus({preventScroll:true}),30);}
     
-    if(checked[idx])showFb(q,fbBox);
+    if(checked[idx]&&!(exam&&q.type==="bangla"))showFb(q,fbBox);
     if(!exam&&checked[idx]&&checked[idx].correct)proofPanel(q,fbBox);
   }
   
@@ -155,6 +169,13 @@ function Runner(root,cfg){
   function check(){
     if(done||submitted)return
     if(!answered(idx))return toast('Please answer first · আগে উত্তর দিন')
+    if(exam&&qs[idx].type==='bangla'){
+      checked[idx]=gradeAt(idx)
+      submitted=true
+      render()
+      root.querySelector('.answer-pane').scrollIntoView({block:'nearest'})
+      return
+    }
     if(exam){
       idx++
       if(idx===N)return finish()
@@ -199,7 +220,7 @@ function Runner(root,cfg){
   }
   function next(){
     if(exam||done||!checked[idx])return
-    if(idx+1===N)return finish()
+    if(idx+1===N){if(exam)idx++;return finish()}
     submitted=false;idx++;render();window.scrollTo(0,0)
   }
   function finish(auto){
@@ -208,7 +229,7 @@ function Runner(root,cfg){
       const details=[];let score=0;
       qs.forEach((q,i)=>{const fb=answered(i)?gradeAt(i):Q.grade(q,q.kind==='match'?[]:(q.kind==='choice'?null:''));if(!answered(i)){fb.yours='(উত্তর দেওয়া হয়নি)';fb.correct=false;fb.score=0;fb.partial=false;fb.result='Unanswered';}
         score+=fb.score;if(!recorded[i])ST.record(q,fb,'exam',cfg.title);details.push({type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb.yours,answer:fb.answer,score:fb.score,correct:!!fb.correct,partial:!!fb.partial,why:fb.why,bn:fb.bn||'',rule:fb.rule||'',cat:fb.cat||'',remember:fb.remember||[],blocks:fb.blocks||null,matchRows:fb.matchRows||null,result:fb.result,tip:fb.tip||null,catBn:fb.catBn||'',catEn:fb.catEn||''});});
-      const rec={attempt,questions:qs,state:snapshot(),pasted,pasteQuestions,pasteUnknown,id:cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
+      const rec={writeOnly:!!cfg.writeOnly,attempt,questions:qs,state:snapshot(),pasted,pasteQuestions,pasteUnknown,id:cfg.sourceId||cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
       ST.S.exams.push(rec);ST.S.paused=null;Ninja.complete(key,rec);ST.save();ST.flush();
       if(fs){try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}}
       cfg.onFinish&&cfg.onFinish(rec);

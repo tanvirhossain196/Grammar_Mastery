@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><title>Ninja Grammar</title>
+<rect width="96" height="96" rx="25" fill="#ffbf32"/>
+<path d="M67 28Q83 27 88 12Q90 32 74 36L88 39L74 45" fill="#087368"/>
+<path d="M15 52C12 0 84 0 81 52L48 73Z" fill="#083f3d"/>
+<path d="M19 36Q46 25 77 36L77 47Q48 62 19 47Z" fill="#fff9e9"/>
+<path d="M29 37L43 41Q32 53 29 37M67 37L53 41Q64 53 67 37" fill="#063d3a"/>
+<path d="M7 50L48 64L89 50V77L48 89L7 77Z" fill="#087368"/>
+<path d="M12 47Q30 48 46 60V81Q29 70 12 70M84 47Q66 48 50 60V81Q67 70 84 70" fill="white"/>
+<path d="M19 56L38 63M19 62L38 69M77 56L58 63M77 62L58 69" stroke="#64bbae" stroke-width="3" stroke-linecap="round"/></svg>

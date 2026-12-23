@@ -3,9 +3,9 @@
 'use strict';
 const E=G.TM_ENGINE,ST=G.TM_STORE,UI=G.TM_UI,P=G.TM_PAGES,Q=G.TM_Q;const {h,esc,toast,modal}=UI;
 const $=(s)=>document.querySelector(s);
-const NAV=[['home','🏠','Home','হোম'],['learn','📘','Learn','শিখি'],['contexts','◈','Parts of Speech','পদ পরিচয়'],['vocab','📚','Vocabulary','শব্দভাণ্ডার'],['practice','🧪','Practice','অনুশীলন'],['exams','📝','Exams','পরীক্ষা'],['lab','✍','Sentence Lab','বাক্য গঠন'],['routine','🗓','Study Planner','স্টাডি রুটিন'],['mistakes','🛠','My Mistakes','আমার ভুল'],['progress','📊','Progress','অগ্রগতি'],['about','ℹ','About','পরিচিতি']];
+const NAV=[['home','🏠','Home','হোম'],['learn','📘','Tense','কাল'],['contexts','◈','Parts of Speech','পদ পরিচয়'],['bangla','অ','বাংলা ব্যাকরণ','পাঠ ও পরীক্ষা'],['vocab','📚','Vocabulary','শব্দভাণ্ডার'],['practice','🧪','Practice','অনুশীলন'],['exams','📝','Exams','পরীক্ষা'],['lab','✍','Sentence Lab','বাক্য গঠন'],['routine','🗓','Study Planner','স্টাডি রুটিন'],['mistakes','🛠','My Mistakes','আমার ভুল'],['history','◴','Test History','পরীক্ষার ইতিহাস'],['progress','📊','Progress','অগ্রগতি'],['about','ℹ','About','পরিচিতি']];
 const BOT=['home','learn','practice','exams','progress'];
-const section=(hash)=>{const k=(hash||'home').split('-')[0];return {subject:'contexts',topic:'contexts',lesson:'learn',exam:'exams',result:'exams',review:'exams',verbs:'practice',identify:'exams',revision:'learn',vtest:'vocab'}[k]||k;};
+const section=(hash)=>{const k=(hash||'home').split('-')[0];return {postests:'contexts',attempt:'history',course:'learn',subject:'contexts',topic:'contexts',lesson:'learn',exam:'exams',result:'exams',review:'exams',verbs:'practice',identify:'exams',revision:'learn',vtest:'vocab'}[k]||k;};
 function theme(){return ST.S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());}
 function toggleTheme(){ST.S.theme=theme()==='dark'?'light':'dark';ST.save();applyTheme();}
@@ -23,7 +23,7 @@ const mobile=()=>innerWidth<=860;
 function syncSide(){const app=$('.app');if(!mobile())app.classList.toggle('collapsed',!!ST.S.rail);else app.classList.remove('collapsed');const open=$('#side').classList.contains('open');const t=$('#side-toggle');if(t)t.setAttribute('aria-expanded',String(mobile()?open:!ST.S.rail));const bd=$('#backdrop');if(bd)bd.classList.toggle('on',mobile()&&open);}
 function toggleSide(){if(mobile())$('#side').classList.toggle('open');else{ST.S.rail=!ST.S.rail;ST.save();}syncSide();}
 function markNav(){const hid=location.hash.slice(1);const s=hid==='exam-identify'?'identify':section(hid);document.querySelectorAll('[data-nav]').forEach(a=>{const k=a.dataset.nav;a.classList.toggle('on',k===s||k===hid.split('-')[0]&&['revision','verbs','identify','profile'].includes(k)||(k==='identify'&&hid==='exam-identify'));if(k===s||a.classList.contains('on'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
-const ROUTES={home:()=>P.home(),learn:()=>P.learn(),practice:()=>P.practice(),exams:()=>P.exams(),lab:()=>P.lab(),routine:()=>P.routine(),vocab:()=>P.vocab(),mistakes:()=>P.mistakes(),progress:()=>P.progress(),about:()=>P.about(),revision:()=>P.revision(),verbs:()=>P.verbs(),profile:()=>P.profile(),identify:()=>{location.replace('#exam-identify');}};
+const ROUTES={home:()=>P.home(),learn:()=>Tests.tenses(),course:()=>P.learn(),history:()=>Tests.list(),postests:()=>Tests.pos(),practice:()=>P.practice(),exams:()=>P.exams(),lab:()=>P.lab(),routine:()=>P.routine(),vocab:()=>P.vocab(),mistakes:()=>P.mistakes(),progress:()=>P.progress(),about:()=>P.about(),revision:()=>P.revision(),verbs:()=>P.verbs(),profile:()=>P.profile(),identify:()=>{location.replace('#exam-identify');}};
 function route(){
   let hash=decodeURIComponent(location.hash.slice(1))||'home';
   Ninja.leave();if(P._cleanup){P._cleanup();P._cleanup=null;}
@@ -32,11 +32,11 @@ function route(){
   const m=hash.match(/^(lesson|exam|result|review)-(.+)$/);
   const vm=hash.match(/^(vocab|vtest)-(.+)$/);
   try{
-    if(hash==='contexts'||hash.startsWith('subject-'))Guide.library(hash.slice(8));else if(/^topic-\d+$/.test(hash))Guide.topic(+hash.slice(6));else if(hash.startsWith("continue-"))Ninja.resume(hash.slice(9));else if(vm){if(vm[1]==='vocab')P.vocabCat(vm[2]);else P.vocabTest(vm[2]);}
+    if(hash==='bangla')Bangla.home();else if(/^bangla-\d+$/.test(hash))Bangla.lesson(+hash.slice(7));else if(hash==='bnhistory')Tests.list('বাংলা ব্যাকরণ');else if(hash.startsWith('postests-'))Tests.pos(hash.slice(9));else if(hash.startsWith('attempt-'))Tests.review(hash.slice(8));else if(hash==='contexts'||hash.startsWith('subject-'))Guide.library(hash.slice(8));else if(/^topic-\d+$/.test(hash))Guide.topic(+hash.slice(6));else if(hash.startsWith("continue-"))Ninja.resume(hash.slice(9));else if(vm){if(vm[1]==='vocab')P.vocabCat(vm[2]);else P.vocabTest(vm[2]);}
     else if(m){const k=m[1],id=m[2];if(k==='lesson')P.lesson(id);else if(k==='exam')P.exam(id);else P.result(id);}
     else if(ROUTES[hash])ROUTES[hash]();else P.notFound();
   }catch(e){console.error(e);P.setPage(`<div class="card"><h2>Something went wrong</h2><p class="muted">এই পেজটি দেখাতে সমস্যা হয়েছে। হোমে ফিরে যান।</p><a class="btn" href="#home">Home</a></div>`);}
-  Ninja.track(hash);Design.page();StudyTime.render(hash);
+  Ninja.track(hash);Design.page();Tests.decorate(hash);StudyTime.render(hash);
   markNav();$('#main').focus({preventScroll:true});
 }
 /* search */

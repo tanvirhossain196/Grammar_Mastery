@@ -103,14 +103,15 @@ P.vocabTest=function(scope){
   <p class="muted small">${pool.words.length}টি শব্দ থেকে প্রশ্ন হবে।</p><button class="btn" id="vt-go">Start test ▶</button></div>`));
   m.querySelector('#vt-go').onclick=()=>{const n=+m.querySelector('#vt-n input:checked').value;run(pool,all,n,scope,m.querySelector("#vt-mode").value);};
 };
-P.resumeWords=a=>run(poolFor(a.scope),data().flatMap(c=>c.words),a.qs.length,a.scope,a.mode)
-function run(pool,all,n,scope,mode){
-  const key=Ninja.key('Words',scope+'-'+mode),saved=ST.S.pending?.[key]
+P.resumeWords=a=>run(poolFor(a.scope),data().flatMap(c=>c.words),a.qs.length,a.scope,a.mode,a.session)
+P.retryWords=(a,session)=>run(poolFor(a.scope),data().flatMap(c=>c.words),a.questions.length,a.scope,a.mode,session,a.questions)
+function run(pool,all,n,scope,mode,session,copy){
+  const key=Ninja.key('Words',scope+'-'+mode+(session||'')),saved=ST.S.pending?.[key]
   history.replaceState(null,"","#continue-"+encodeURIComponent(key))
-  const qs=saved?.qs||makeQs(pool.words,n,all,mode),v=V()
+  const qs=saved?.qs||copy||makeQs(pool.words,n,all,mode),v=V()
   let i=saved?.i||0,log=saved?.log||[],picks=saved?.picks||[]
   const title=pool.title+' · '+(TL[mode]||'Mixed')
-  const save=()=>Ninja.put(key,{kind:'Word test',title,scope,mode,qs,i,picks,log,pct:Math.floor(i*100/qs.length)})
+  const save=()=>Ninja.put(key,{kind:'Word test',session,title,scope,mode,qs,i,picks,log,pct:Math.floor(i*100/qs.length)})
   const root=P.setPage(html(`${P.crumbs([['Home','#home'],['Vocabulary','#vocab'],pool.back[1]!=='#vocab'?pool.back:null,['Test']].filter(Boolean))}<div id="vt-root"></div>`)).querySelector('#vt-root');
   const show=()=>{
     if(i>=qs.length)return finish();
@@ -145,6 +146,7 @@ function run(pool,all,n,scope,mode){
     root.innerHTML=`<div class="card" style="text-align:center"><div class="score">${pct}%</div><p><b>${score}/${qs.length}</b> marks · ${score} correct · ${wrong.length} wrong (first try) · Copy-paste not detected · ${pct>=80?'🏆 চমৎকার!':pct>=60?'👍 ভালো, আরও অনুশীলন করুন':'📖 কার্ডগুলো আবার দেখে নতুন টেস্ট দিন'}</p>
      <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" id="vr-new">🔁 নতুন প্রশ্নে আবার</button><button class="btn ghost" id="vr-img">⬇ Result image</button><a class="btn ghost" href="${pool.back[1]}">← ${esc(pool.back[0])}</a></div></div>
      ${wrong.length?`<div class="card"><h3 style="margin-top:0">❌ যে শব্দগুলো ভুল হয়েছে (${wrong.length})</h3><div class="wgrid">${wrong.map(x=>{const w=x.q.w;return `<article class="wcard" style="--lc:#DC2626"><div class="wc-w">${esc(w.w)}</div><div class="wc-bn">${esc(w.bn)}</div><div class="wc-syn"><span>Synonym</span><b>${esc(w.syn)}</b></div><div class="wc-ex">${hi(w.ex,w.w)}</div></article>`;}).join('')}</div></div>`:'<div class="card"><p>🎉 সবগুলো সঠিক!</p></div>'}`;
+    root.querySelector('#vr-new').insertAdjacentHTML('beforebegin','<a class="btn ghost" href="#attempt-'+rec.ts+'">Review answers</a><a class="btn ghost" href="#history">Test History</a>')
     root.querySelector('#vr-new').onclick=()=>run(pool,all,n,scope,mode);
     root.querySelector('#vr-img').onclick=()=>image(title,pct,score,qs.length,wrong.map(x=>x.q.w));
   };

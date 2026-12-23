@@ -21,10 +21,10 @@ const Guide=(()=>{
    const intro=document.createElement('div')
    intro.append(...hero.childNodes);hero.append(intro)
    hero.insertAdjacentHTML('beforeend',`<aside class="journey"><b>Learning overview</b>${paths.map(([label,url,n,max])=>`<a href="#${url}"><span>${label}</span><small>${n} / ${max}</small><i><em style="width:${n*100/max}%"></em></i></a>`).join('')}</aside>`)
-   hero.insertAdjacentHTML('afterend',`<nav class="shortcuts" aria-label="Study shortcuts">${[['contexts','Parts of Speech','পদের পরিচয়','Aa'],['learn','Tenses','১২টি টেন্স','12'],['vocab','Vocabulary','শব্দভান্ডার','A–Z'],['practice','Practice','অনুশীলন','✓']].map(([url,name,bn,icon])=>`<a href="#${url}"><i>${icon}</i><span>${name}<small>${bn}</small></span></a>`).join('')}</nav>`)
+   hero.insertAdjacentHTML('afterend',`<nav class="shortcuts" aria-label="Study shortcuts">${[['contexts','Parts of Speech','পদের পরিচয়','Aa'],['learn','Tense','১২টি টেন্স','12'],['vocab','Vocabulary','শব্দভান্ডার','A–Z'],['practice','Practice','অনুশীলন','✓']].map(([url,name,bn,icon])=>`<a href="#${url}"><i>${icon}</i><span>${name}<small>${bn}</small></span></a>`).join('')}</nav>`)
    const panel=document.querySelector('#account').parentElement.parentElement;panel.classList.add('continue-panel');panel.insertAdjacentHTML('afterend',banner())}
  const learn=P.learn
- P.learn=()=>{learn();document.querySelector('#main a[href="grammar.pdf"]').outerHTML=banner()}
+ P.learn=learn
  const progress=P.progress
  P.progress=()=>{progress();document.querySelector('#main h1')?.insertAdjacentHTML('afterend',banner())}
  const categories=[
@@ -188,8 +188,8 @@ const Guide=(()=>{
   }
   const mix={190:5,191:3,192:7,193:9,194:10,195:12}
   const fixes=['He-এর সঙ্গে does not বা doesn’t লাগে।','honest-এর h উচ্চারিত হয় না।','Information অগণনীয়।','টেবিলের উপর বোঝাতে on বসে।','Sings কীভাবে হচ্ছে তা বোঝাতে well লাগে।','Better নিজেই comparative।','Married-এর সঙ্গে to বসে।','Agree নিজেই মূল verb।']
-  const rule=q.guide===196?fixes[q.index]:rules[mix[q.guide]||chapterNum]
-  const why=rule+' '+chapter[chapterNum]+' · '+q.stem+' → '+ans+' · উত্তরমালা, পৃষ্ঠা ৭৯–৮১'
+  const rule=q.explain|| (q.guide===196?fixes[q.index]:rules[mix[q.guide]||chapterNum])
+  const why=q.explain||rule+' '+chapter[chapterNum]+' · '+q.stem+' → '+ans+' · উত্তরমালা, পৃষ্ঠা ৭৯–৮১'
   return {correct,correctLabel:'Correct',score:+correct,yours:v,answer:ans,why,result:correct?'Correct':'Wrong',cat:correct?null:'context',catBn:'পদ ও ব্যবহার',catEn:'Parts of Speech'}
  }
  return {library,topic,finish,grade,rich}

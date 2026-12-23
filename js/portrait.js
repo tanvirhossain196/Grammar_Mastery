@@ -10,7 +10,7 @@ const Portrait=(()=>{
    const g=x.createLinearGradient(0,0,1080,300)
    g.addColorStop(0,'#053f3d');g.addColorStop(1,'#108379')
    x.fillStyle=g;x.fillRect(0,0,1080,285)
-   text(x,'NINJA GRAMMAR',65,76,33,'#ffcf56')
+   const logo=document.querySelector('#topbar .logo');if(logo?.naturalWidth)x.drawImage(logo,65,30,60,60);text(x,'NINJA GRAMMAR',145,76,33,'#ffcf56')
    text(x,title,65,167,65,'white')
    text(x,sub,65,239,36,'#dcf6ef')
    return c
