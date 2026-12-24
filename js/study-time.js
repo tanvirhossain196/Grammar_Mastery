@@ -75,7 +75,11 @@ const StudyTime=(()=>{
  addEventListener('pagehide',leave)
  document.addEventListener('visibilitychange',()=>document.hidden?leave():wake())
  setInterval(()=>tick(),1000)
- const cards=row=>'<div class="time-grid">'+row.map((v,i)=>'<div>'+names[i]+'<b>'+fmt(v)+'</b></div>').join('')+'</div>'
+ const cards=row=>{
+   const total=row.slice(0,4).reduce((a,b)=>a+b,0)
+   const colors=['#068477','#4679ce','#b77913','#8259c6','#87969b']
+   return '<div class="time-bars">'+row.map((v,i)=>{const share=total&&i<4?100*v/total:0;return '<div style="--tone:'+colors[i]+'"><span>'+names[i]+'</span><b>'+fmt(v)+'</b>'+(i===4?'<small>মোটের বাইরে</small>':'<i><em style="width:'+share+'%"></em></i><small>'+Math.round(share)+'%</small>')+'</div>'}).join('')+'</div>'
+ }
  function render(hash){
    tick(true)
    if(!['home','progress'].includes(hash))return
@@ -97,7 +101,21 @@ const StudyTime=(()=>{
    btn.onclick=()=>image(box.querySelector('select')?.selectedIndex||0)
    if(!home){
      box.querySelector('select').onchange=fill
-     box.insertAdjacentHTML('beforeend','<p class="muted small">পাঠ, শব্দের কার্ড ও Parts of Speech পড়ার সময় আলাদা রাখা হয়। শব্দের কুইজ প্র্যাকটিসে যোগ হয়। অন্য ট্যাবে গেলে বা ৫ মিনিট নিষ্ক্রিয় থাকলে সক্রিয় সময় থামে। দৃশ্যমান পেজে এরপরের সময় বিরতি।</p><details open><summary>দিনভিত্তিক রিপোর্ট</summary><div class="daily-time"><table><thead><tr><th>তারিখ</th>'+names.map(n=>'<th>'+n+'</th>').join('')+'</tr></thead><tbody>'+Array.from(new Set([ST.dk(),...keys])).map(k=>'<tr><td>'+TM_UI.esc(k)+'</td>'+sum([k]).map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details><button class="btn sm ghost">↓ CSV রিপোর্ট</button>')
+     box.insertAdjacentHTML('beforeend','<p class="muted small">পাঠ, শব্দের কার্ড ও Parts of Speech পড়ার সময় আলাদা রাখা হয়। শব্দের কুইজ প্র্যাকটিসে যোগ হয়। অন্য ট্যাবে গেলে বা ৫ মিনিট নিষ্ক্রিয় থাকলে সক্রিয় সময় থামে। দৃশ্যমান পেজে এরপরের সময় বিরতি।</p><section class="day11"><header><h3>দিনভিত্তিক রিপোর্ট</h3><select aria-label="দিনের পরিসর"><option value="week">গত ৭ দিন</option><option value="month">চলতি মাস</option><option value="all">সব দিন</option></select></header><p class="small muted">দিনে চাপলে সময় ভাগ করে দেখাবে। মোট সক্রিয় সময়ে বিরতি ধরা হয়নি।</p><div class="days11"></div></section><button class="btn sm ghost">↓ CSV রিপোর্ট</button>')
+   function report(){
+    const area=box.querySelector('.day11')
+    if(!area)return
+    const range=area.querySelector('select').value
+    const dates=Array.from(new Set([ST.dk(),...keys])).sort().reverse().filter(k=>/^\d{4}-\d\d-\d\d$/.test(k))
+    const list=dates.filter(k=>range==='all'||(range==='week'?week.includes(k):k.slice(0,7)===ST.dk().slice(0,7)))
+    const rows=list.map(k=>{const a=sum([k]);return {k,a,total:a.slice(0,4).reduce((v,x)=>v+x,0)}})
+    const top=Math.max(1,...rows.map(r=>r.total)),palette=['#078679','#4379ce','#e29921','#945bd0']
+    area.querySelector('.days11').innerHTML=rows.map(({k,a,total})=>{
+     const date=new Date(k+'T12:00:00'),label=date.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
+     return `<details class="oneDay" ${k===ST.dk()?'open':''}><summary><div><b>${k===ST.dk()?'আজ · ':''}${label}</b><small>${total?'সবচেয়ে বেশি সময় · '+names[a.indexOf(Math.max(...a.slice(0,4)))]:'এখনও সময় জমা হয়নি'}</small></div><i>${palette.map((color,n)=>`<em style="background:${color};width:${a[n]*100/top}%"></em>`).join('')}</i><strong>${fmt(total)}</strong></summary><div class="dayCells">${a.map((v,j)=>`<div><small style="--dot:${palette[j]||'#85969a'}">${names[j]}</small><b>${fmt(v)}</b></div>`).join('')}</div></details>`
+    }).join('')
+   }
+     box.querySelector('.day11 select').onchange=report;report()
      box.querySelector('button').onclick=()=>{
        const rows=['Date,Reading (HH:MM:SS),Practice (HH:MM:SS),Exam (HH:MM:SS),Revision (HH:MM:SS),Idle (HH:MM:SS)',...Array.from(new Set([ST.dk(),...keys])).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).map(k=>[k,...sum([k]).map(fmt)].join(','))]
        const a=document.createElement('a')

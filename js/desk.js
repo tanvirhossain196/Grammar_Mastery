@@ -13,26 +13,16 @@ const Desk=(()=>{
  function art(i,word=''){
   return '<svg aria-hidden="true" class="inkpic" viewBox="0 0 72 66"><path fill="'+['#cef2e8','#ffedb9','#d7eafa','#fce0d9'][i%4]+'" d="M7 17Q30-5 55 8T64 50Q48 68 21 60T7 17"/><g stroke="#11625f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">'+paths[i%paths.length]+'</g>'+(word?'<rect x="16" y="39" width="56" height="25" rx="7" fill="#075e58"/><text x="44" y="56" font-size="12" font-weight="700" fill="white" text-anchor="middle">'+e(word)+'</text>':'')+'</svg>'
  }
- function pic(t,idx=0){
-  const time=/past|present|future/i.test(t),bi=BN_CONTENT.findIndex(x=>x.title===t)
-  const n=bi>=0?bi:idx
-  const mode=/past/i.test(t)?2:/future/i.test(t)?1:0
-  const sun=['#ffda78','#ffb380','#ffefb7'][mode]
-  const x=[125,70,235][mode]
-  const clock=[2,5,8,11][idx%4]*30+mode*20
-  const objects=[
-   '<path d="M-72-33Q-34-47 0-22Q34-47 72-33V45Q32 34 0 54Q-32 34-72 45Z" fill="#11736d"/><path d="M-65-44Q-34-54 0-28Q34-54 65-44V31Q32 21 0 43Q-32 21-65 31Z" fill="#fff7de"/><path d="M0-27V42M-52-26l38 10M-52-10l38 10M-52 6l38 10M14-16l38-10M14 0l38-10M14 16l38-10" stroke="#84b9ac" stroke-width="5"/><path d="M33-35v39l9-8 9 5v-40Z" fill="#fa8557"/>',
-   '<path d="M-70-45h98q20 0 20 20v28q0 18-20 18h-44l-30 22 4-22h-28q-17 0-17-18v-30q0-18 17-18" fill="#fff7de"/><path d="M-62-13H20" stroke="#26877b" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 21"/><rect x="-4" y="1" width="84" height="48" rx="16" fill="#ffbd43"/><path d="M16 24h44" stroke="#fff" stroke-width="7" stroke-linecap="round"/>',
-   '<g transform="rotate(-9)"><rect x="-53" y="-49" width="92" height="108" rx="10" fill="#134e61"/><rect x="-50" y="-55" width="92" height="108" rx="9" fill="#fff7da"/><path d="M-32-30H23M-32-13H22M-32 4H16M-32 21H0" stroke="#95bdb5" stroke-width="5"/></g><g transform="rotate(37 39 0)"><rect x="27" y="-57" width="25" height="96" rx="5" fill="#ffbf39"/><path d="M27 39h25L40 61Z" fill="#ffe6bc"/><path d="M27-42h25" stroke="#ef7558" stroke-width="15"/><path d="M36 54h8l-4 7Z" fill="#174862"/></g>',
-   '<circle r="53" fill="#fff4d5"/><circle r="42" fill="#beeae3"/><path d="M-54 0H54M-46-22H46M-46 22H46" stroke="#289589" stroke-width="4"/><ellipse rx="21" ry="42" stroke="#289589" stroke-width="4" fill="none"/><path d="M29 19L11-18 73-46Z" fill="#ffb938"/><path d="M73-46L23-5 32 4Z" fill="#db6340"/>'
-  ]
-  const scene=[
- '<rect x="-53" y="-43" width="106" height="97" rx="14" fill="#fffcdf"/><path d="M-53-19V-34Q-53-46-40-46H40Q53-46 53-34V-19" fill="#f1784b"/><path d="M-28-55v21m56-21v21" stroke="#163d57" stroke-linecap="round" stroke-width="9"/><path d="M-33-2h68M-33 18h68M-33 38h68" stroke="#179388" stroke-dasharray="10 10" stroke-width="10"/>',
- '',
- '<circle r="52" fill="#ffe58c"/><circle r="42" fill="#007d72"/><path d="M-23 0l16 17L26-18" fill="none" stroke="white" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M-73-22h16m110 50h19M-66 23h10" stroke="#fff" stroke-width="5"/>',
- '<path d="M-36-47Q-37-13-6 0Q-37 13-36 47H36Q37 13 6 0Q37-13 36-47Z" fill="#e3faf7" stroke="#fff" stroke-width="5"/><path d="M-29-29H29L0 0ZM-29 42L0 20L29 42Z" fill="#ffac32"/><path d="M0-2V28" stroke="#ffac32" stroke-width="4"/><path d="M-42-50H42M-42 50H42" stroke="#643e36" stroke-width="12" stroke-linecap="round"/>']
-  const shape=time?scene[idx%4]||`<circle r="54" fill="#e59a42"/><circle r="49" fill="#fff7da"/><circle r="41" fill="none" stroke="#298b86" stroke-width="6" stroke-dasharray="3 18.47"/><path d="M0 0V-31" stroke="#163c51" stroke-width="6" stroke-linecap="round"/><path d="M0 0V-27" transform="rotate(${clock})" stroke="#ef724d" stroke-width="7" stroke-linecap="round"/><circle r="6" fill="#164259"/>`:objects[/verb|লিখ|বানান/i.test(t)?2:/pronoun|উক্তি|ভাষা/i.test(t)?1:n%4]
-  return `<div class="cover tone${(n+mode)%5}" aria-hidden="true"><svg viewBox="0 0 320 166" preserveAspectRatio="xMidYMid slice"><circle cx="${x}" cy="68" r="46" fill="${sun}"/><path d="M0 117L68 49 133 111 246 37 320 108V166H0" fill="#fff" opacity=".23"/><path d="M0 121Q84 68 157 121T320 86V166H0" fill="#093651" opacity=".55"/><path d="M0 146Q83 116 161 143T320 120V166H0" fill="#062e43" opacity=".65"/><path d="M25 44q8-7 14 0 7-8 15-3M246 24q6-6 12 0 6-6 13-3" fill="none" stroke="#fff" stroke-width="3"/><ellipse cx="160" cy="146" rx="70" ry="8" fill="#062b45" opacity=".4"/><g transform="translate(160 81) rotate(${(n%5-2)*4})">${shape}</g></svg></div>`
+ function pic(t,idx=0,scope=''){
+  const name=String(t).toLowerCase()
+  if(/present|past|future/.test(name)&&!/participle|adverb|preposition/.test(name)){
+   const k=/past/.test(name)?0:/future/.test(name)?2:1,at=[70,180,290][k],cont=/continuous|progressive/.test(name),perfect=/perfect/.test(name)
+   const a=perfect?at-50:at-(cont?35:0),z=perfect?at-6:at+(cont?35:0)
+   return `<div class="cover timeart period${k}" aria-hidden="true"><svg viewBox="0 0 360 180"><circle cx="180" cy="215" r="175" fill="#fff" opacity=".06"/><path stroke="#ffffff70" d="M180 21v108" stroke-dasharray="4 4"/><path d="M27 94h305l-9-8m9 8-9 8" stroke="white" stroke-width="3" fill="none"/>${[70,180,290].map((v,j)=>`<circle cx="${v}" cy="94" r="5" fill="white"/><text x="${v}" y="146" text-anchor="middle" font-size="18" fill="${j===k?'#ffe593':'#e6fafa'}">${['অতীত','এখন','ভবিষ্যৎ'][j]}</text>`).join('')}<path d="M${a} 94H${z}" stroke="#ffc749" stroke-width="15" stroke-linecap="round" ${cont?'stroke-dasharray="2 18"':''}/><circle cx="${at}" cy="94" r="14" fill="#ffc749" stroke="white" stroke-width="4"/><g transform="translate(${at},49)"><circle r="24" fill="white"/><path d="${perfect?'M-11 0l7 7L11-8':cont?'M-12 0Q-6-16 0 0T12 0':'M0-13V0l10 6'}" stroke="#11575a" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg></div>`
+  }
+  let i=scope==='bn'?[11,9,10,1,7,7,12,7,11,1,2,3,11,7,10,10,11,14,13,10,11,10,15,15,15,15,15,15][idx]:scope==='pos'?({4:2,5:7,6:8,190:0,191:1,192:4,193:3,194:5,195:6})[idx]??[11,11,0,1,2,0,4,4,3,3,5,6,13,6,6,15,10,15][GUIDE[idx]?.chapter]:null
+  if(i==null)i=[[/article/,0],[/pronoun/,2],[/noun|number/,1],[/adverb/,5],[/verb/,3],[/adjective|degree/,4],[/preposition/,6],[/interjection/,8],[/conjunction/,7],[/test|পরীক্ষা/,15],[/বানান/,10],[/ধ্বনি/,9],[/ক্রিয়া/,3],[/সন্ধি/,12],[/বিপরীত/,13],[/সমার্থক/,14]].find(([r])=>r.test(name))?.[1]??11
+  return `<div class="cover landscape" aria-hidden="true" style="--x:${i%4*100/3}%;--y:${Math.floor(i/4)*100/3}%"></div>`
  }
  const links=[['learn','Tense',0],['contexts','Parts of Speech',6],['bangla','বাংলা ব্যাকরণ',2],['vocab','Vocabulary',1],['practice','Practice',2],['exams','Exams',3],['history','Test history',5],['insights','পড়ার রিপোর্ট',4]]
  function home(m){
@@ -92,6 +82,58 @@ const Desk=(()=>{
  }
  function render(h){
   const m=document.querySelector('#main')
+  const lead=m.querySelector('.guide-hero')
+  if(lead){m.prepend(lead);lead.after(m.querySelector('.subject-dock'))}
+  if(h.startsWith('topic-')){
+   const reader=m.querySelector('.reader'),dock=m.querySelector('.subject-dock'),idx=+h.slice(6)
+   if(reader&&dock){
+    const head=document.createElement('header');head.className='readerTitle folio'
+    const title=reader.querySelector('h1'),name=title.textContent
+    const block=document.createElement('div');block.append(reader.querySelector('small'),title);head.append(block);head.insertAdjacentHTML('beforeend',pic(name,idx,'pos'))
+    const tools=m.querySelector('.mode-links'),menu=document.createElement('details')
+    menu.className='guideMenu';menu.innerHTML='<summary>অধ্যায় ও উপবিষয় বদলান</summary>'
+    const picker=m.querySelector('.topic-nav')
+    menu.append(dock,picker)
+    m.querySelectorAll(':scope>.suite-nav').forEach(el=>menu.append(el))
+    if(tools){tools.querySelector('b')?.remove();tools.prepend(menu);m.prepend(head,tools)}
+    else m.prepend(head,menu)
+    const nav=document.createElement('nav');nav.className='path11'
+    let n=0
+    for(const section of reader.querySelectorAll('.transcript')){
+     const nodes=[...section.children];let card
+     for(const x of nodes){
+      const label=x.textContent.trim().replace(/^\*\*|\*\*$/g,'')
+      if(/^PART \d+$|^Chapter \d+\s*[—:-]/i.test(label)||label===name) {x.remove();continue}
+      if(!card||x.matches('.subhead')){
+       card=document.createElement('section');card.className='studyBlock'
+       const heading=document.createElement('h2'),k=++n
+       const title=x.matches('.subhead')?label:x.matches('.table-scroll')?'ছকে বুঝে নাও':x.matches('.prompt-row')?'অনুশীলন':k===1?'মূল ধারণা':'পাঠের পরবর্তী অংশ'
+       heading.innerHTML='<span>'+String(k).padStart(2,'0')+'</span>'+e(title)
+       card.append(heading);section.append(card)
+       const btn=document.createElement('button'),target=card
+       btn.textContent=k+' · '+title.slice(0,35)+(title.length>35?'…':'')
+       btn.onclick=()=>target.scrollIntoView();nav.append(btn)
+       if(x.matches('.subhead')){x.remove();continue}
+      }
+      if(x.matches('.line')&&/^(Example|উদাহরণ|✓|✗|❌|✅)/.test(label))x.classList.add('marked11')
+      card.append(x)
+     }
+    }
+    if(idx===53)reader.querySelector('.studyBlock')?.insertAdjacentHTML('beforeend','<div class="marked11"><b>ছবিটি দেখে বলো</b><p>I see <strong>an apple</strong>, <strong>a book</strong> and <strong>an umbrella</strong>. <strong>The book</strong> is blue.</p>apple ও umbrella উচ্চারণের শুরুতে স্বরধ্বনি, তাই an। book শুরু হয় ব্যঞ্জনধ্বনি দিয়ে, তাই a। পরের বাক্যে আগেই দেখা নির্দিষ্ট বইটির কথা বলছি, তাই the book।</div>')
+    if(n>1)reader.prepend(nav)
+    const refs=document.createElement('details');refs.className='guideMenu';refs.innerHTML='<summary>মূল বই ও প্রদর্শন</summary>'
+    refs.append(reader.querySelector('.reader-tools'));reader.append(refs)
+   }
+  }
+  if(h.startsWith('lesson-')){
+   const sections=[...m.querySelectorAll('.sect')]
+   if(sections.length){
+    const nav=document.createElement('nav');nav.className='paper-nav lesson-route'
+    sections.forEach((s,i)=>{const title=s.querySelector('h2')?.textContent;if(!title)return
+     const b=document.createElement('button');b.textContent=title.split(' · ')[0];b.onclick=()=>s.scrollIntoView({block:'start'});nav.append(b)})
+    sections[0].before(nav)
+   }
+  }
   m.dataset.view=h.split('-')[0]
   if(h==='home'){
    home(m)
@@ -174,7 +216,7 @@ const Desk=(()=>{
   }
   if(/^(learn|course|revision|postests|lab|bangla|exams|practice)(-|$)/.test(h))m.querySelectorAll('.suite-grid>.card,.g3>.card,.ng-grid>article.card').forEach((x,i)=>{
    const title=x.querySelector('h3,strong,b')?.textContent
-   if(title&&!x.querySelector('img,svg'))x.insertAdjacentHTML('afterbegin',pic(title,i))
+   if(title&&!x.querySelector('img,svg'))x.insertAdjacentHTML('afterbegin',pic(title,i,h==='bangla'?'bn':''))
   })
  }
  return {render,pic}

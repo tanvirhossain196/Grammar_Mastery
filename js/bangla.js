@@ -71,6 +71,7 @@ const Bangla=(function(){
  ]
  function grade(q,v){
   const w=q.kind==='free',ans=w?q.answer:q.options[q.answer],yours=w?v:q.options[v]
+  if(q.bookId!=null)return {correct:v===q.answer,score:+(v===q.answer),correctLabel:'সঠিক',answer:ans,yours:yours||'—',cat:v===q.answer?null:'bangla',catBn:q.stem.split(' · ')[0],catEn:'Bangla',why:q.explain,rule:q.stem,result:v===q.answer?'Correct':'Incorrect'}
   const clean=s=>String(s||'').normalize('NFC').trim().replace(/[।.!]+$/,'').replace(/\s*\+\s*/g,'+').replace(/\s+/g,' ').trim()
   const correct=w?clean(v)===clean(ans):v===q.answer,l=L[q.unit]
   return {correct,score:+correct,yours:yours||'—',answer:ans,cat:correct?null:'bangla',catBn:l.title,catEn:'Bangla',why:(w?writtenWhy[written.findIndex(it=>it[1]===q.stem)]:BN_DEPTH[q.unit].why[l.items.findIndex(it=>it[0]===q.stem&&it[1]===ans)])||l.example,rule:l.title,result:correct?'Correct':'Wrong'}

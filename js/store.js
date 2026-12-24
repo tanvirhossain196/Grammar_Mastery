@@ -26,7 +26,7 @@ function chapterOf(q,src,cat){
   return E.CAT_LESSON[cat]||'comparison';}
 const WHERE={lab:'Sentence Lab',pdfex:'Practice Exercises (PDF)',retake:'Mistake retake',mixed:'Mixed practice',verbs:'Verb Forms practice',similar:'Similar question',exam:'Exam',practice:'Practice'};
 function whereOf(src,label){if(label)return label;if(/^r:/.test(src||''))return 'Lesson practice';if(/^tp:/.test(src||''))return 'Tense practice';return WHERE[src]||'Practice';}
-function mistakeChapter(m){if(m.guideQuestion?.type==="bangla")return "bangla-"+m.guideQuestion.unit;if(m.guideQuestion)return "topic-"+m.guideQuestion.guide;return m.ch&&lessonById(m.ch)?m.ch:chapterOf(m,m.src,m.cat);}
+function mistakeChapter(m){if(m.guideQuestion?.bookId!=null)return "book-"+(PDF_ITEMS[m.guideQuestion.bookId][0]-1);if(m.guideQuestion?.type==="bangla")return "bangla-"+m.guideQuestion.unit;if(m.guideQuestion)return "topic-"+m.guideQuestion.guide;return m.ch&&lessonById(m.ch)?m.ch:chapterOf(m,m.src,m.cat);}
 function record(q,fb,src,label){
   const sc=fb.score||0;const day=dk();
   S.attempts.push({ts:Date.now(),t:q.t,type:q.type,sc,cat:fb.correct?null:fb.cat,src:src||'practice'});

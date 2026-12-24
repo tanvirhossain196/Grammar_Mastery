@@ -180,7 +180,7 @@ const Smart=(function SmartCore(){
   if(ch)return subject(ch)+' · '+(get(ch)?.name||ch)
   const h=location.hash.slice(1),test=$('.qhead[data-mode]')&&Object.values(S.S.pending||{}).sort((a,b)=>b.ts-a.ts).find(x=>x.questions)
   if(test)return (test.questions[0].type==='bangla'?'Bangla':test.questions[0].type==='context'?'Parts of Speech':'English')+' · '+test.title
-  return (h.startsWith('bangla')?'Bangla':h==='cards'?'Revision':h.startsWith('topic-')?'Parts of Speech':h.startsWith('vocab-')?'Vocabulary':'English')+' · '+($('h1')?.textContent||h)
+  return ((h.startsWith('bangla')||h.startsWith('book-'))?'Bangla':h==='cards'?'Revision':h.startsWith('topic-')?'Parts of Speech':h.startsWith('vocab-')?'Vocabulary':'English')+' · '+($('h1')?.textContent||h)
  }
  function log(ctx,d,k,ms){
   if(!ctx)return

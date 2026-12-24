@@ -33,19 +33,26 @@ P.vocab=function(){
   const m=P.setPage(html(`${P.crumbs([['Home','#home'],['Vocabulary']])}
   <div class="hero voc-hero"><h1>📚 Vocabulary Builder</h1><p>লেভেল ও বিষয় অনুযায়ী ${total}টি শব্দ—প্রতিটি কার্ডে বাংলা অর্থ, সবচেয়ে কাছের Synonym ও একটি সহজ উদাহরণ। শেখা শেষে অর্থ, Synonym ও উদাহরণের উপর টেস্ট দিন।</p>
    <div class="rt-bar"><div style="width:${Math.round(done/C.length*100)}%"></div></div><div class="small">${done}/${C.length} বিষয় শেষ · ${Object.keys(v.mark).length} শব্দ মার্ক করা</div>
-   <div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn orange" href="#vtest-ALL">🎲 সব শব্দের মিশ্র টেস্ট</a>${weakN>=4?`<a class="btn ghost-w" href="#vtest-WEAK">🎯 দুর্বল শব্দ (${weakN})</a>`:''}</div></div>
+   <div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn orange" href="#vtest-ALL">🎲 সব শব্দের মিশ্র টেস্ট</a>${weakN>=4?`<a class="btn ghost-w" href="#vtest-WEAK">🎯 দুর্বল শব্দ (${weakN})</a>`:''}<a class="btn ghost-w book-url" href="normal.pdf" target="_blank">Original vocabulary book · 82 pages ↗</a></div></div>
   <nav class="row"><button class="btn" data-jump="normal">Normal Vocabulary</button><button class="btn ghost" data-jump="ielts">IELTS Vocabulary</button></nav>
   ${['normal','ielts'].map(section=>{
     const list=C.filter(c=>c.section===section)
-    return `<section id="${section}"><h2>${section==='normal'?'Normal':'IELTS'} Vocabulary</h2>
-    ${section==='normal'?'<a class="btn ghost" href="normal.pdf" target="_blank">Original vocabulary book · 82 pages ↗</a>':''}
+    return `<section id="${section}" class="vocab-section" hidden>
+    ${list.length?'':'<p class="card">এই বিভাগে এখনও কোনো শব্দ নেই।</p>'}
     <div class="ng-grid">${[...new Set(list.map(c=>c.group))].map((name,i)=>`<article class="card"><span class="chip">${section==='normal'?'Topic '+(i+1):'IELTS'} · 40 words per level</span><h3>${esc(name)}</h3><div class="row">${list.filter(c=>c.group===name).map(c=>`<a class="btn sm ${c.level==='easy'?'':'ghost'}" href="#vocab-${c.id}">${v.learned[c.id]?'✓ ':''}${lvOf(c.level).t}</a>`).join('')}</div></article>`).join('')}</div></section>`
   }).join('')}
-  <h2>Original word collections</h2>
+  <details id="oldwords" hidden><summary>আরও শব্দভান্ডার</summary>
   ${LV.map(L=>{const cs=C.filter(c=>!c.section&&c.level===L.k);const n=cs.reduce((s,c)=>s+c.words.length,0);const dn=cs.filter(c=>v.learned[c.id]).length;
    return `<section class="vlevel" style="--lc:${L.c}"><div class="vl-h"><span class="vl-ic">${L.ic}</span><div><h2>${L.t} <small>${L.bn}</small></h2><div class="muted small">${L.d} · ${n} শব্দ · ${dn}/${cs.length} শেষ</div></div><a class="btn sm" href="#vtest-L-${L.k}">📝 ${L.t} টেস্ট</a></div>
    <div class="vcats">${cs.map(c=>{const b=best(c.id);return `<a class="vcat" href="#vocab-${c.id}"><span class="vc-ic">${c.icon}</span><b>${esc(c.title)}</b><span class="bn">${esc(c.bn)}</span><span class="muted small">${c.words.length} শব্দ</span><span class="vc-st">${v.learned[c.id]?'<i class="ok">✓ শেখা শেষ</i>':'<i>শিখুন →</i>'}${b>=0?`<i class="sc">টেস্ট ${b}%</i>`:''}</span></a>`;}).join('')}</div></section>`;}).join('')}`));
-  m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>m.querySelector('#'+b.dataset.jump).scrollIntoView())
+  const old=m.querySelector('#oldwords')
+  for(const level of m.querySelectorAll('.vlevel'))old.append(level)
+  const tabs=m.querySelectorAll('[data-jump]')
+  function pick(id){
+   for(const t of tabs){const on=t.dataset.jump===id;t.classList.toggle('ghost',!on);t.setAttribute('aria-pressed',String(on));m.querySelector('#'+t.dataset.jump).hidden=!on}
+   old.hidden=id!=='normal'
+  }
+  tabs.forEach(b=>b.onclick=()=>pick(b.dataset.jump));pick('normal')
   return m;
 };
 

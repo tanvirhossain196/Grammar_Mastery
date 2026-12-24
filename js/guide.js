@@ -39,30 +39,11 @@ const Guide=(()=>{
    return `<div class="subject-dock"><nav class="subject-row" aria-label="Parts of Speech">${tab('contexts','All',!group)}${categories.map(g=>tab('subject-'+g.slug,g.name,g===group)).join('')}</nav>
    ${group?`<div class="unit-label"><a href="#subject-${group.slug}">${group.name}</a> · ${group.topics.length} topics</div><nav class="unit-row" aria-label="Topics in ${group.name}">${group.topics.map((t,j)=>tab(ref(t.i),(done(t.i)?'✓ ':'')+(j+1)+'. '+label(t.i),current===t.i)).join('')}</nav>`:''}</div>`
  }
- function align(m){
-   for(const row of m.querySelectorAll('.subject-dock nav')){
-     const wrap=document.createElement('div')
-     wrap.className='rail'
-     row.before(wrap)
-     wrap.append(row)
-     for(const dir of [-1,1]){
-       const button=document.createElement('button')
-       button.type='button'
-       button.textContent=dir<0?'‹':'›'
-       button.setAttribute('aria-label',(dir<0?'Scroll left · ':'Scroll right · ')+row.getAttribute('aria-label'))
-       button.onclick=()=>row.scrollBy({left:dir*row.clientWidth*.8,behavior:'smooth'})
-       if(dir<0)wrap.prepend(button);else wrap.append(button)
-     }
-   }
-   for(const a of m.querySelectorAll('.subject-dock [aria-current]')){
-     const box=a.parentElement
-     if(a.offsetLeft-box.offsetLeft+a.offsetWidth>box.clientWidth)box.scrollLeft=a.getBoundingClientRect().left-box.getBoundingClientRect().left-12
-   }
- }
+ function align(){}
  function library(slug){
   const group=categories.find(c=>c.slug===slug)
   const subset=group?.topics||items
-  const m=P.setPage(`${navigation(group)}<section class="hero guide-hero"><span class="chip">Ninja Grammar · Parts of Speech</span><h1>${group?.name||'Parts of Speech'}</h1><p>${group?.subtitle||'উপরে একটি বিভাগ বেছে নিন অথবা নিচে শব্দ, নিয়ম বা উদাহরণ খুঁজুন।'}</p><div class="row"><a class="btn orange" href="#topic-${group?subset[0].i:2}">Start reading →</a><a class="btn ghost-w" href="grammar.pdf#page=${subset[0].page}" target="_blank">Original PDF</a><b>${subset.filter(t=>done(t.i)).length} / ${subset.length} completed</b></div></section>
+  const m=P.setPage(`${navigation(group)}<section class="hero guide-hero"><span class="chip">Ninja Grammar · Parts of Speech</span><h1>${group?.name||'Parts of Speech'}</h1><p>${group?.subtitle||'নিচে একটি বিভাগ বেছে নিন অথবা নিচে শব্দ, নিয়ম বা উদাহরণ খুঁজুন।'}</p><div class="row"><a class="btn orange" href="#topic-${group?subset[0].i:2}">Start reading →</a><a class="btn ghost-w" href="grammar.pdf#page=${subset[0].page}" target="_blank">Original PDF</a><b>${subset.filter(t=>done(t.i)).length} / ${subset.length} completed</b></div></section>
   <section class="guide-filters"><input id="find-topic" type="search" placeholder="Search topics, rules and examples…" aria-label="Search Parts of Speech"><select id="chapters" aria-label="Chapter"><option value="">All chapters</option>${chapter.map((c,i)=>!subset.some(t=>t.chapter===i)?"":`<option value="${i}">${i||'•'} · ${esc(c)}</option>`).join('')}</select><select id="state" aria-label="Topic status"><option value="">All topics</option><option value="ex">Exercises</option><option value="open">In progress</option><option value="done">Completed</option></select></section><p id="matches" role="status"></p><div id="topics"></div>`)
   const [input,select,state]=m.querySelectorAll('.guide-filters input,.guide-filters select')
   align(m)
@@ -77,7 +58,7 @@ const Guide=(()=>{
    m.querySelector('#topics').innerHTML=list.map(t=>{
     const a=S.S.pending?.[id(t.i)],i=t.i
     const line=q&&t.sections.flatMap(s=>s.lines).map(l=>l[1].join(' ')).find(v=>norm(v).includes(q))
-    return `<a class="card context-tile" href="#topic-${i}" data-ch="${t.chapter}">${Desk.pic(label(i),i)}<small><i>${String(t.i+1).padStart(2,"0")}</i> ${t.chapter?'CH '+String(t.chapter).padStart(2,'0')+' · ':''}${part[t.chapter]}</small><strong>${esc(label(i))}</strong>${line?`<span class="snippet">${esc(line.replaceAll('**',''))}</span>`:''}<footer><span>p. ${t.page}${t.ex?' · '+t.ex.length+' Q':''}</span><b>${done(i)?'✓ Done':a?'Continue '+a.pct+'%':'Open →'}</b></footer></a>`
+    return `<a class="card context-tile" href="#topic-${i}" data-ch="${t.chapter}">${Desk.pic(label(i),i,'pos')}<small><i>${String(t.i+1).padStart(2,"0")}</i> ${t.chapter?'CH '+String(t.chapter).padStart(2,'0')+' · ':''}${part[t.chapter]}</small><strong>${esc(label(i))}</strong>${line?`<span class="snippet">${esc(line.replaceAll('**',''))}</span>`:''}<footer><span>p. ${t.page}${t.ex?' · '+t.ex.length+' Q':''}</span><b>${done(i)?'✓ Done':a?'Continue '+a.pct+'%':'Open →'}</b></footer></a>`
    }).join('')||'<p>No matches. Try another word or clear the filters.</p>'
   }
   input.oninput=select.onchange=state.onchange=draw;draw()
@@ -120,7 +101,7 @@ const Guide=(()=>{
   align(m)
   m.querySelector('select').onchange=e=>location.hash=ref(e.target.value)
   const pages=[...m.querySelectorAll('.paper')],toggle=m.querySelector('#view-toggle')
-  let original=saved?.original??([0,8,10,58,71,131,144,154,155,198].includes(i))
+  let original=saved?.original??false
   const view=()=>{m.querySelector('.reader').classList.toggle('original',original);toggle.textContent=original?'Read as text':'See original layout'}
   view()
   const range=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight)
@@ -133,7 +114,7 @@ const Guide=(()=>{
   }
   const reveals=[...m.querySelectorAll('details[data-reveal]')]
   reveals.forEach((el,j)=>{if(saved?.reveals?.[j]!=null)el.open=saved.reveals[j]})
-  restore(saved)
+  if(saved)requestAnimationFrame(()=>{if(pages[0]?.isConnected)restore(saved)})
   let active=true,timer
   function save(){
    clearTimeout(timer)

@@ -20,24 +20,30 @@ function fbHtml(fb,q,opts){
   opts=opts||{};const cls=fb.correct?'':(fb.partial?'part':'bad');
   let s=`<div class="fb ${cls}" role="status">`;
   if(fb.correct){s+=`<h4>✅ ${esc(fb.correctLabel)}</h4><dl>`;
-    if(fb.matchRows)s+=`<dt>Answer</dt><dd>${fb.matchRows.map(r=>esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>Correct Answer</dt><dd>${esc(fb.answer)}</dd>`;
+    if(fb.matchRows)s+=`<dt>Answer</dt><dd>${fb.matchRows.map(r=>esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>সঠিক উত্তর</dt><dd>${esc(fb.answer)}</dd>`;
     if(fb.bn)s+=`<dt>বাংলা অর্থ</dt><dd>${esc(fb.bn)}</dd>`;
     s+=whyHtml(fb.blocks,fb.why,'কেন সঠিক?');
     s+='</dl>';
   }else{
     s+=`<h4>${fb.partial?'🟡 Partly correct — '+Math.round(fb.score*100)+'% marks':'❌ Incorrect'}</h4><dl>`;
-    s+=`<dt>Your Answer</dt><dd>${esc(fb.yours)}</dd>`;
-    if(fb.matchRows)s+=`<dt>Correct Answer</dt><dd>${fb.matchRows.map(r=>(r.ok?'✓ ':'✗ ')+esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>Correct Answer</dt><dd><b>${esc(fb.answer)}</b></dd>`;
-    s+=`<dt>Result</dt><dd>${esc(fb.result)}</dd>`;
+    s+=`<dt>আপনার উত্তর</dt><dd>${esc(fb.yours)}</dd>`;
+    if(fb.matchRows)s+=`<dt>সঠিক উত্তর</dt><dd>${fb.matchRows.map(r=>(r.ok?'✓ ':'✗ ')+esc(r.l)+' → '+esc(r.right)).join('<br>')}</dd>`;else s+=`<dt>সঠিক উত্তর</dt><dd><b>${esc(fb.answer)}</b></dd>`;
+    s+=``;
     if(fb.bn)s+=`<dt>বাংলা অর্থ</dt><dd>${esc(fb.bn)}</dd>`;
     if(fb.why){s+=`<dt>কেন ভুল হয়েছে?</dt><dd class="why-dd"><div class="why-wrong">${esc(fb.blocks?wrongNote(fb.why,fb.catBn):fb.why)}</div></dd>`;}s+=whyHtml(fb.blocks,'','নিয়ম অনুযায়ী ব্যাখ্যা');
-    if(fb.rule)s+=`<dt>Grammar Rule</dt><dd class="en"><b>${esc(fb.rule)}</b></dd>`;
+    if(fb.rule&&q.bookId==null)s+=`<dt>প্রযোজ্য নিয়ম</dt><dd class="en"><b>${esc(fb.rule)}</b></dd>`;
     if(fb.remember&&fb.remember.length)s+=`<dt>Remember</dt><dd class="en">${fb.remember.map(esc).join('<br>')}</dd>`;
-    if(fb.catBn)s+=`<dt>Your Mistake Category</dt><dd>${esc(fb.catBn)} <span class="muted small">(${esc(fb.catEn)})</span></dd>`;
-    if(fb.tip){const l=ST.lessonById(fb.tip.lesson);if(l)s+=`<dt>Improvement Tip</dt><dd>Revise: <a href="#lesson-${l.id}">${esc(l.title)}</a> · <a href="#lesson-t${fb.tip.tense}">${esc(T[fb.tip.tense].en)}</a></dd>`;}
+    if(fb.catBn)s+=`<dt>ভুলের ধরন</dt><dd>${esc(fb.catBn)} <span class="muted small">(${esc(fb.catEn)})</span></dd>`;
+    if(fb.tip){const l=ST.lessonById(fb.tip.lesson);if(l)s+=`<dt>পরের পদক্ষেপ</dt><dd>Revise: <a href="#lesson-${l.id}">${esc(l.title)}</a> · <a href="#lesson-t${fb.tip.tense}">${esc(T[fb.tip.tense].en)}</a></dd>`;}
     s+='</dl>';
   }
-  return s+'</div>';
+  if(!fb.correct&&fb.answer&&fb.yours&&q.bookId==null&&!fb.matchRows){
+   const parts=v=>String(v).trim().split(/\s+/)
+   const a=parts(fb.answer),y=parts(fb.yours)
+   let j=0;while(j<a.length&&j<y.length&&a[j].toLowerCase()===y[j].toLowerCase())j++
+   if(j<a.length||j<y.length)s+='<div class="explain10"><b>প্রথম অমিল · '+(j+1)+' নম্বর শব্দ</b><div class="pair10"><div>'+esc(y[j]||'শব্দ বাদ গেছে')+'</div><div>'+esc(a[j]||'অতিরিক্ত শব্দ')+'</div></div></div>'
+  }
+  return s+Textbook.clip(q,true)+'</div>';
 }
 /* ---------- Runner ---------- */
 function Runner(root,cfg){
@@ -89,6 +95,7 @@ function Runner(root,cfg){
     
     const box=h('div',{class:'card qbox'});
     box.appendChild(h('div',{class:'qprompt',text:q.prompt}));
+    if(q.bookId!=null){box.insertAdjacentHTML('beforeend',Textbook.clip(q));box.querySelector('.paper-clip').onclick=()=>modal(Textbook.clip(q),{wide:true})}
     if(q.marked)box.appendChild(h("div",{class:"qstem",html:Guide.rich(q.marked)}));else if(q.stem)box.appendChild(h('div',{class:'qstem'+(q.stemIsBn?' bnst':''),text:q.stem+(q.type==='b2e'||q.tailClue?'':'')}));
     if(q.type==='b2e'&&!exam&&q.hintTense)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
     if(q.type==='arrange'&&!exam)box.appendChild(h('div',{class:'muted small',text:'Hint — Tense: '+q.hintTense}));
@@ -96,14 +103,14 @@ function Runner(root,cfg){
     if(q.type==='identify'&&q.bn&&checked[idx])box.appendChild(h('div',{class:'muted',text:q.bn}));
     const area=h('div');box.appendChild(area);const fbBox=h('div');const pair=h('div',{class:'ng-pair'},[box,fbBox]);wrap.appendChild(pair)
     fbBox.className='card answer-pane'
-    fbBox.textContent=q.generator&&!exam?'উত্তর জমা দিলে সঠিক উত্তর ও ব্যাখ্যা দেখতে পাবে।':exam?'Answers lock on submission. Review opens after the final question.':'Answer details · Submit, then select Prove It to see the explanation.'
+    fbBox.textContent=(q.generator||q.bookId!=null)&&!exam?'উত্তর জমা দিলে সঠিক উত্তর ও ব্যাখ্যা দেখতে পাবে।':exam?'Answers lock on submission. Review opens after the final question.':'Answer details · Submit, then select Prove It to see the explanation.'
 
     renderAnswer(q,area,fbBox);
     // controls
     const ctl=h('div',{class:'row',style:'margin-top:16px'});
     box.appendChild(ctl)
     const button=(text,onclick)=>ctl.appendChild(h('button',{class:'btn',text,onclick}))
-    if(exam&&!q.generator&&q.type==='bangla'){
+    if(exam&&q.bookId==null&&!q.generator&&q.type==='bangla'){
       const fb=checked[idx]
       fbBox.textContent='উত্তর বেছে বা লিখে জমা দাও। এখানেই কারণ দেখতে পাবে।'
       if(!fb)button('উত্তর জমা দাও',check)
@@ -133,7 +140,7 @@ function Runner(root,cfg){
   function renderAnswer(q,area,fbBox){
     const lock=submitted||!!checked[idx];
     if(q.kind==='choice'){
-      const tok=q.tokenMode;const box=h('div',{class:'opts'+(tok?' inline':'')});
+      const tok=q.tokenMode||q.bookId!=null;const box=h('div',{class:'opts'+(tok?' inline':'')});
       q.options.forEach((o,i)=>{const r=resp[idx];const b=h('button',{class:'opt'+(tok?' tok':'')+(r&&r.v===i?' sel':''),onclick:()=>{if(lock)return;setR(i,'tap');render();}},[tok?null:h('span',{class:'l en',text:LET[i]}),h('span',{text:o})]);
         if(lock)b.disabled=true;if(checked[idx]){if(i===q.answer)b.classList.add('ok');else if(r&&r.v===i)b.classList.add('no');b.disabled=true;}box.appendChild(b);});
       area.appendChild(box);return;}
@@ -169,8 +176,8 @@ function Runner(root,cfg){
   function check(){
     if(done||submitted)return
     if(!answered(idx))return toast('Please answer first · আগে উত্তর দিন')
-    if(!exam&&qs[idx].generator){submitted=true;return prove()}
-    if(exam&&!qs[idx].generator&&qs[idx].type==='bangla'){
+    if(!exam&&(qs[idx].generator||qs[idx].bookId!=null)){submitted=true;return prove()}
+    if(exam&&qs[idx].bookId==null&&!qs[idx].generator&&qs[idx].type==='bangla'){
       checked[idx]=gradeAt(idx)
       submitted=true
       render()

@@ -32,7 +32,7 @@ function route(){
   const m=hash.match(/^(lesson|exam|result|review)-(.+)$/);
   const vm=hash.match(/^(vocab|vtest)-(.+)$/);
   try{
-    if(Arena.enter(hash)||Smart.route(hash)){}else if(hash==='bangla')Bangla.home();else if(/^bangla-\d+$/.test(hash))Bangla.lesson(+hash.slice(7));else if(hash==='bnhistory')Tests.list('বাংলা ব্যাকরণ');else if(hash.startsWith('postests-'))Tests.pos(hash.slice(9));else if(hash.startsWith('attempt-'))Tests.review(hash.slice(8));else if(hash==='contexts'||hash.startsWith('subject-'))Guide.library(hash.slice(8));else if(/^topic-\d+$/.test(hash))Guide.topic(+hash.slice(6));else if(hash.startsWith("continue-"))Ninja.resume(hash.slice(9));else if(vm){if(vm[1]==='vocab')P.vocabCat(vm[2]);else P.vocabTest(vm[2]);}
+    if(Arena.enter(hash)||Smart.route(hash)){}else if(hash==='bangla')Textbook.library();else if(/^book-[0-9]+$/.test(hash))Textbook.read(+hash.slice(5));else if(hash==='bnextra')Bangla.home();else if(/^bangla-\d+$/.test(hash))Bangla.lesson(+hash.slice(7));else if(hash==='bnhistory')Tests.list('বাংলা ব্যাকরণ');else if(hash.startsWith('postests-'))Tests.pos(hash.slice(9));else if(hash.startsWith('attempt-'))Tests.review(hash.slice(8));else if(hash==='contexts'||hash.startsWith('subject-'))Guide.library(hash.slice(8));else if(/^topic-\d+$/.test(hash))Guide.topic(+hash.slice(6));else if(hash.startsWith("continue-"))Ninja.resume(hash.slice(9));else if(vm){if(vm[1]==='vocab')P.vocabCat(vm[2]);else P.vocabTest(vm[2]);}
     else if(m){const k=m[1],id=m[2];if(k==='lesson')P.lesson(id);else if(k==='exam')P.exam(id);else P.result(id);}
     else if(ROUTES[hash])ROUTES[hash]();else P.notFound();
   }catch(e){console.error(e);P.setPage(`<div class="card"><h2>Something went wrong</h2><p class="muted">এই পেজটি দেখাতে সমস্যা হয়েছে। হোমে ফিরে যান।</p><a class="btn" href="#home">Home</a></div>`);}
@@ -41,8 +41,8 @@ function route(){
 }
 /* search */
 function initSearch(){const inp=$('#search-input'),box=$('#search-results');
-  const run=()=>{const r=P.search(inp.value);box.hidden=!inp.value.trim();box.style.display=inp.value.trim()?'block':'none';box.innerHTML=r.length?r.map(x=>`<a href="${x.h}"><b>${esc(x.t)}</b><br><span class="muted small">${esc(x.s)}</span></a>`).join(''):`<div style="padding:12px" class="muted">কিছু পাওয়া যায়নি। অন্য শব্দ লিখে দেখুন।</div>`;};
-  inp.oninput=run;$('#search-form').onsubmit=(e)=>{e.preventDefault();const r=P.search(inp.value);if(r[0]){location.hash=r[0].h;inp.value='';box.style.display='none';}};
+  const run=()=>{const r=[...Textbook.lookup(inp.value),...P.search(inp.value)];box.hidden=!inp.value.trim();box.style.display=inp.value.trim()?'block':'none';box.innerHTML=r.length?r.map(x=>`<a href="${x.h}"><b>${esc(x.t)}</b><br><span class="muted small">${esc(x.s)}</span></a>`).join(''):`<div style="padding:12px" class="muted">কিছু পাওয়া যায়নি। অন্য শব্দ লিখে দেখুন।</div>`;};
+  inp.oninput=run;$('#search-form').onsubmit=(e)=>{e.preventDefault();const r=[...Textbook.lookup(inp.value),...P.search(inp.value)];if(r[0]){location.hash=r[0].h;inp.value='';box.style.display='none';}};
   document.addEventListener('click',(e)=>{if(!e.target.closest('.search'))box.style.display='none';});}
 /* onboarding */
 function onboarding(){

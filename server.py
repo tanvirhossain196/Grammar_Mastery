@@ -16,7 +16,7 @@ with closing(sqlite3.connect(db)) as c:
 def index():return send_from_directory(app.root_path,'index.html')
 @app.get('/<path:path>')
 def static_file(path):
-    if not re.fullmatch(r'(source/\d+-\d+\.webp|manual/\w+\.webp|js/[\w-]+\.js|logo\.svg|css/style\.css|normal\.pdf|grammar\.pdf|index\.html)',path):abort(404)
+    if not re.fullmatch(r'(source/\d+-\d+\.webp|bangla\.pdf|covers\.png|book/[aq]?\d+\.webp|manual/\w+\.webp|js/[\w-]+\.js|logo\.svg|css/style\.css|normal\.pdf|grammar\.pdf|index\.html)',path):abort(404)
     return send_from_directory(app.root_path,path)
 
 def validate(old,new):
