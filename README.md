@@ -59,3 +59,10 @@ Guest data is browser-local and subject to storage limits. For account sync use 
 
 ## বাংলা ব্যাকরণ
 Open #bangla to start the 28 lessons. #bnhistory filters completed tests. Each lesson includes four study steps, a comparison chart, worked examples and six questions with immediate explanations. All answers appear in the final review. The 5 stage tests and the 25-question mixed test draw from 168 MCQs. The separate 12 short written questions use specific answer keys. All are original practice materials, not official board or admission questions. This starter course is not a complete syllabus. Existing account and guest storage rules apply.
+
+## Smart Study and admission preparation
+Open #study and #studio. See SMART-STUDY.md for usage, permissions, local upload storage, the limits of personal content editing, server integration hooks and verification. No new server or database migration is required.
+
+## Category exams and practice
+Open Exams or Practice and choose Tense, Parts of Speech or বাংলা ব্যাকরণ. Choose a chapter, topic, format and size. The generator filters full question stems in available saved history and pending attempts. Names and sentence structures may recur. When the pool runs short choose a smaller set, broaden the selection or allow reuse. History retries intentionally replay the original questions. Legacy tests use their own question pools.
+Run python tests/categories.py with the app on port 8080 and Playwright and Chromium installed.

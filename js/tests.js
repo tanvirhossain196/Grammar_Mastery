@@ -1,7 +1,7 @@
 const Tests=(function(){
  const P=TM_PAGES,S=TM_STORE,{esc}=TM_UI,main=()=>document.querySelector('#main')
- const all=()=>[...S.S.exams,...(S.S.history||[]).filter(a=>a.max&&a.kind!=='Exam')].sort((a,b)=>b.ts-a.ts)
- const kind=a=>a.questions?.[0]?.type==="bangla"?"বাংলা ব্যাকরণ":a.questions?.[0]?.guide!=null||a.src?.startsWith('guide-')?'Parts of Speech':a.kind==='Word test'?'Vocabulary':a.title?.startsWith('Tense ·')?'Tense':a.details?'Exam':'Practice'
+ const all=()=>[...(S.S.smart?.results||[]),...S.S.exams,...(S.S.history||[]).filter(a=>a.max&&a.kind!=='Exam')].sort((a,b)=>b.ts-a.ts)
+ const kind=a=>a.smart?"Smart Study":a.questions?.[0]?.type==="bangla"?"বাংলা ব্যাকরণ":a.questions?.[0]?.guide!=null||a.src?.startsWith('guide-')?'Parts of Speech':a.kind==='Word test'?'Vocabulary':a.title?.startsWith('Tense ·')?'Tense':a.details?'Exam':'Practice'
  const btn=(url,t)=>`<a class="btn ghost sm" href="#${url}">${t}</a>`
  const header=(label,title,sub)=>`<section class="hero suite"><span class="chip">${label}</span><h1>${title}</h1><p>${sub}</p></section>`
  const rail=`<nav class="suite-nav">${btn('learn','Tense')}${btn('postests','Parts of Speech tests')}${btn('exams','Exams')}${btn('history','Test History')}</nav>`
@@ -50,7 +50,7 @@ const Tests=(function(){
  }
  const uid=()=>Date.now()+'-'+Math.random().toString(36).slice(2)
  const date=a=>new Date(a.ts).toLocaleString('en-GB')
- function retry(a){
+ function retry(a){if(a.smart)return Smart.retry(a);
    const qs=JSON.parse(JSON.stringify(a.questions))
    if(a.details)return exam(a.title,qs,a.writeOnly??qs[0].guide!=null,a.id)
    if(a.kind==='Word test')return P.retryWords({...a,questions:qs},uid())
@@ -64,17 +64,17 @@ const Tests=(function(){
      counts.set(k,(counts.get(k)||0)+1)
      numbers.set(a,counts.get(k))
    }
-   const m=P.setPage(header('MY RESULTS','Test History',`${rows.length} completed · প্রতিবারের নম্বর ও উত্তর আলাদাভাবে রাখা হয়।`)+`<div class="suite-nav"><input type="search" aria-label="Search tests" placeholder="Search tests…"><select aria-label="Type"><option value="">All tests</option><option>বাংলা ব্যাকরণ</option><option>Exam</option><option>Tense</option><option>Practice</option><option>Parts of Speech</option><option>Vocabulary</option></select></div><div id="attempts"></div>`)
+   const m=P.setPage(header('MY RESULTS','Test History',`${rows.length} completed · প্রতিবারের নম্বর ও উত্তর আলাদাভাবে রাখা হয়।`)+`<div class="suite-nav"><input type="search" aria-label="Search tests" placeholder="Search tests…"><select aria-label="Type"><option value="">All tests</option><option>বাংলা ব্যাকরণ</option><option>Smart Study</option><option>Exam</option><option>Tense</option><option>Practice</option><option>Parts of Speech</option><option>Vocabulary</option></select></div><div id="attempts"></div>`)
    const draw=()=>{
     const q=m.querySelector('input').value.trim().toLowerCase(),k=m.querySelector('select').value
-    m.querySelector('#attempts').innerHTML=rows.filter(a=>(!k||kind(a)===k)&&(kind(a)+' '+a.title).toLowerCase().includes(q)).map(a=>`<article class="card attempt"><b class="percent" data-pass="${a.pct>=80}">${a.pct}%</b><div><small>${kind(a)} · Attempt #${numbers.get(a)} · ${date(a)}</small><h3>${esc(a.title)}</h3><b>${a.score} / ${a.max} marks</b></div><div class="row">${btn('attempt-'+a.ts,'Review')}${a.questions?.length?`<button class="btn sm" data-retry="${a.ts}">New attempt</button>`:''}</div></article>`).join('')||`<div class="card">কোনো ফল পাওয়া যায়নি। ${btn('exams','Choose a test')}</div>`
+    m.querySelector('#attempts').innerHTML=rows.filter(a=>(!k||kind(a)===k)&&(kind(a)+' '+a.title).toLowerCase().includes(q)).map(a=>`<article class="card attempt"><b class="percent" data-pass="${a.pct>=80}">${a.pct}%</b><div><small>${kind(a)} · Attempt #${numbers.get(a)} · ${date(a)}</small><h3>${esc(a.title)}</h3><b>${a.score} / ${a.max} marks</b></div><div class="row">${btn('attempt-'+a.ts,'Review')}${a.questions?.length?`<button class="btn sm" data-retry="${a.ts}">New attempt</button>`:'<small>মূল প্রশ্ন সংরক্ষিত নেই</small>'}</div></article>`).join('')||`<div class="card">কোনো ফল পাওয়া যায়নি। ${btn('exams','Choose a test')}</div>`
     m.querySelectorAll('[data-retry]').forEach(b=>b.onclick=()=>retry(rows.find(a=>String(a.ts)===b.dataset.retry)))
    }
    m.querySelector('select').value=filter;m.querySelector('input').oninput=m.querySelector('select').onchange=draw;draw()
  }
  function review(ts){
    const a=all().find(r=>String(r.ts)===ts)
-   if(!a)return list()
+   if(!a)return list();if(a.smart)return Smart.result(ts)
    const data=a.details||a.answers?.map(([stem,yours,answer,correct],i)=>({stem,yours,answer,correct,why:a.notes?.[i]}))||[]
    const m=P.setPage(header(kind(a),esc(a.title),`${date(a)} · ${a.score}/${a.max} marks · ${a.pct}%`)+`<div class="suite-nav">${btn('history','← Test History')}${a.questions?.length?'<button class="btn sm" id="again">New attempt</button>':'<small>পুরোনো রেকর্ডে মূল প্রশ্নসেট নেই।</small>'}${a.details?btn('result-'+ts,'Full result'):''}</div><div class="row">${[['All',data],['Correct',data.filter(d=>d.correct)],['Mistakes',data.filter(d=>!d.correct)]].map(([n,r],i)=>`<button class="btn sm ghost" data-filter="${i}">${n} · ${r.length}</button>`).join('')}</div>`+data.map((d,i)=>{
     const q=a.questions?.[i]
@@ -89,7 +89,7 @@ const Tests=(function(){
  }
  function decorate(hash){
    const m=main()
-   if(['home','progress','exams','practice','vocab','lab','contexts'].includes(hash)||/^(subject-|result-|review-|topic-)/.test(hash)){
+   if(['home','progress','lab','contexts'].includes(hash)||/^(subject-|result-|review-|topic-)/.test(hash)){
      const anchor=m.querySelector('.subject-dock,.shortcuts')||m.querySelector('h1,h2')
      if(anchor) (anchor.closest('.hero')||anchor).insertAdjacentHTML('afterend',hash==='home'?'<nav class="suite-nav">'+btn('postests','Parts of Speech tests')+btn('course','Full course')+btn('history','Test History →')+'</nav>':rail)
      if(/^(result|review)-/.test(hash)){
@@ -113,5 +113,5 @@ const Tests=(function(){
    if(['home','exams','practice','progress'].includes(hash))m.querySelector('.suite-nav')?.insertAdjacentHTML('afterbegin','<a class="btn sm" href="#bangla">বাংলা ব্যাকরণ →</a>')
    if(hash==='home')m.querySelector('.study-home>div')?.insertAdjacentHTML('afterbegin','<img src="logo.svg" alt="" width="56" class="brandmark">')
  }
- return {exam,list,review,pos,tenses,decorate}
+ return {all,retry,exam,list,review,pos,tenses,decorate}
 })()

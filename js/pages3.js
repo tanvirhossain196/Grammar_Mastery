@@ -163,6 +163,13 @@ function form(existing){
    <div class="row" style="margin-top:18px"><button class="btn" type="submit">✨ আমার রুটিন তৈরি করো</button>${existing?'<a class="btn ghost" href="#routine">Cancel</a>':''}</div>
    <p class="muted small">রুটিনটি আপনার অগ্রগতি (শেষ করা লেসন, খোলা ভুল, Tense-ভিত্তিক ফলাফল) দেখে তৈরি হয়।</p>
   </form>`));
+  const summary=document.createElement('aside');summary.className='plan-preview'
+  const f=m.querySelector('#rt-form');f.prepend(summary)
+  function preview(){
+    const mins=+f.querySelector('#f-mins').value,w=+f.querySelector('#f-weeks').value
+    summary.innerHTML='<strong>'+mins+' মিনিট</strong><span>প্রতি সেশন</span><strong>'+w+' সপ্তাহ</strong><span>পরিকল্পনার মেয়াদ</span><strong>'+f.querySelector('#f-time').value+'</strong><span>শুরুর সময়</span>'
+  }
+  f.addEventListener('input',preview);preview()
   m.querySelector('#rt-form').onsubmit=(e)=>{e.preventDefault();
     const days=[...m.querySelectorAll('#f-days input:checked')].map(x=>+x.value);
     if(!days.length){toast('অন্তত একটি পড়ার দিন বাছুন');return;}
@@ -190,15 +197,15 @@ P.routine=function(){
   <div class="hero rt-hero"><h1>🗓 আমার স্টাডি রুটিন</h1><p>${esc(GOALS[inp.goal]||'')} · প্রতিদিন ${inp.mins} মিনিট · ${ampm(inp.time)} থেকে · ${inp.days.map(d=>DOWBN[d]).join(', ')}</p>
    <div class="rt-bar"><div style="width:${pr.pct}%"></div></div><div class="small">${pr.c}/${pr.n} টাস্ক সম্পন্ন · ${pr.pct}%</div></div>
   <div class="rt-stats"><div class="card"><b>${meta.studyDays}</b><span>পড়ার দিন</span></div><div class="card"><b>${Math.round(meta.mins/60*10)/10}</b><span>মোট ঘণ্টা</span></div><div class="card"><b>${meta.lessons}</b><span>লেসন</span></div><div class="card"><b>${meta.tests}</b><span>টেস্ট</span></div></div>
-  <div class="row rt-actions"><button class="btn" id="rt-regen">🔀 নতুন ধাঁচে সাজাও</button><button class="btn ghost" id="rt-rebuild">🔄 অগ্রগতি দেখে আপডেট</button><button class="btn ghost" id="rt-edit">✏️ তথ্য বদলাও</button><button class="btn ghost" id="rt-img">🖼 এই সপ্তাহের ছবি</button><button class="btn ghost" id="rt-ics">📅 Calendar (.ics)</button><button class="btn ghost" id="rt-del">🗑 মুছে ফেলো</button></div>
-  <div class="rt-weeks">${[...Array(weeks)].map((_,i)=>`<button class="pchip-b ${i===wk?'on':''}" data-w="${i}">সপ্তাহ ${i+1}</button>`).join('')}</div>
+  <details class="plan-tools"><summary>রুটিন বদলান ও ডাউনলোড করুন</summary><div class="row rt-actions"><button class="btn" id="rt-regen">🔀 নতুন ধাঁচে সাজাও</button><button class="btn ghost" id="rt-rebuild">🔄 অগ্রগতি দেখে আপডেট</button><button class="btn ghost" id="rt-edit">✏️ তথ্য বদলাও</button><button class="btn ghost" id="rt-img">🖼 এই সপ্তাহের ছবি</button><button class="btn ghost" id="rt-ics">📅 Calendar (.ics)</button><button class="btn ghost" id="rt-del">🗑 মুছে ফেলো</button></div>
+  </details><div class="rt-weeks">${[...Array(weeks)].map((_,i)=>`<button class="pchip-b ${i===wk?'on':''}" data-w="${i}">সপ্তাহ ${i+1}</button>`).join('')}</div>
   <div class="rt-list">${days.slice(wk*7,wk*7+7).map(dayCard).join('')}</div>
   <p class="muted small">“নতুন ধাঁচে সাজাও” একই তথ্য থেকে ভিন্ন ক্রম ও ভিন্ন অনুশীলন ব্লক দেয়। “অগ্রগতি দেখে আপডেট” শেষ করা লেসন ও নতুন ভুল ধরে রুটিন নতুন করে হিসাব করে (টিক চিহ্ন রিসেট হয়)।</p>`));
   m.querySelectorAll('.rt-ck input').forEach(c=>c.onchange=()=>{r.checks[c.dataset.k]=c.checked;ST.save();P.routine();});
   m.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{viewWeek=+b.dataset.w;P.routine();});
   m.querySelector('#rt-regen').onclick=()=>{savePlan(inp,r.seed+1);toast('নতুন ধাঁচে রুটিন সাজানো হয়েছে');P.routine();};
   m.querySelector('#rt-rebuild').onclick=()=>{savePlan(inp,r.seed);toast('অগ্রগতি অনুযায়ী আপডেট হয়েছে');P.routine();};
-  m.querySelector('#rt-edit').onclick=()=>form(inp);
+  m.querySelector('#rt-edit').onclick=()=>{form(inp);Desk.render('routine')};
   m.querySelector('#rt-del').onclick=async()=>{if(await UI.confirmBox('রুটিনটি মুছে ফেলবেন?','মুছুন','না')){ST.S.routine=null;ST.save();viewWeek=null;P.routine();}};
   m.querySelector('#rt-ics').onclick=()=>P.routineIcs();
   m.querySelector('#rt-img').onclick=()=>P.routineImage(wk);

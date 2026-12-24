@@ -34,7 +34,7 @@ function record(q,fb,src,label){
   S.activity[day]=(S.activity[day]||0)+1;
   if(sc<1){
     const cat=fb.cat||'tense';
-    S.mistakes.push({guideQuestion:q.type==="bangla"||q.guide!=null?q:undefined,id:Date.now()+''+Math.floor(Math.random()*999),ts:Date.now(),t:q.t,type:q.type,cat,ch:chapterOf(q,src,cat),src:src||'practice',where:whereOf(src,label),yours:String(fb.yours||'').slice(0,240),answer:String(fb.answer||'').slice(0,240),prompt:q.prompt,stem:q.stem||'',bn:fb.bn||'',why:String(fb.why||'').slice(0,500),rule:fb.rule||'',fixed:false});
+    S.mistakes.push({original:q.guide==null&&q.type!=="bangla"?JSON.parse(JSON.stringify(q)):undefined,guideQuestion:q.type==="bangla"||q.guide!=null?q:undefined,id:Date.now()+''+Math.floor(Math.random()*999),ts:Date.now(),t:q.t,type:q.type,cat,ch:chapterOf(q,src,cat),src:src||'practice',where:whereOf(src,label),yours:String(fb.yours||'').slice(0,240),answer:String(fb.answer||'').slice(0,240),prompt:q.prompt,stem:q.stem||'',bn:fb.bn||'',why:String(fb.why||'').slice(0,500),rule:fb.rule||'',fixed:false});
     if(S.mistakes.length>1600)S.mistakes=S.mistakes.slice(-1500);
   } else if(q.fromMistake){const m=S.mistakes.find(x=>x.id===q.fromMistake);if(m)m.fixed=true;}
   save();

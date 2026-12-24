@@ -1,0 +1,18 @@
+from test import *
+p.set_viewport_size({'width':375,'height':820})
+go('exam-identify')
+p.click('#ex-go')
+p.wait_for_selector('.qhead')
+go('progress')
+for i in [1,2,3,0]:
+ p.locator('.report-nav button').nth(i).click()
+ assert p.locator('[data-tab="'+str(i)+'"]:visible').count()
+go('routine')
+p.locator('#rt-form button[type=submit],#rt-form .btn.orange').first.click(timeout=3000)
+print(p.inner_text('#main')[:90],flush=True)
+go('vocab')
+assert not p.locator('.card .cover,.card .inkpic,.vc-ic:visible').count()
+go('practice-pos')
+p.locator('.quick button').first.click()
+p.wait_for_selector('.qhead')
+print('OK')

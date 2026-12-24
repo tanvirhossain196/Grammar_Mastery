@@ -85,7 +85,7 @@ function Runner(root,cfg){
     root.innerHTML='';const q=qs[idx];const wrap=h('div',{class:'qwrap'});const shell=fs?h('div',{class:'fs-overlay'},[wrap]):null;
     const head=h('div',{class:'qhead'},[h('b',{class:'en',text:`Question ${idx+1} / ${N}`}),h('span',{class:'chip',text:Q.TYPE_LABEL[q.type]||q.type}),h('span',{class:'chip',text:{e:'Easy',m:'Medium',h:'Hard'}[q.diff]}),h('span',{class:'sp'})]);
     if(exam){head.appendChild(h('button',{class:'btn ghost sm',text:fs?'⤢ Exit full screen':'⛶ Full screen',onclick:()=>{fs=!fs;try{if(fs&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!fs&&document.fullscreenElement)document.exitFullscreen();}catch(e){}render();}}));}
-    head.dataset.mode=exam?'exam':'practice';wrap.appendChild(head);wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
+    head.prepend(h('span',{class:'chip',text:exam?'EXAM':'PRACTICE'}));head.dataset.mode=exam?'exam':'practice';wrap.appendChild(head);wrap.appendChild(h('div',{class:'progress'},[h('i',{style:`width:${(idx+(checked[idx]?1:0))/N*100}%`})]));
     
     const box=h('div',{class:'card qbox'});
     box.appendChild(h('div',{class:'qprompt',text:q.prompt}));
@@ -96,14 +96,14 @@ function Runner(root,cfg){
     if(q.type==='identify'&&q.bn&&checked[idx])box.appendChild(h('div',{class:'muted',text:q.bn}));
     const area=h('div');box.appendChild(area);const fbBox=h('div');const pair=h('div',{class:'ng-pair'},[box,fbBox]);wrap.appendChild(pair)
     fbBox.className='card answer-pane'
-    fbBox.textContent=exam?'Answers lock on submission. Review opens after the final question.':'Answer details · Submit, then select Prove It to see the explanation.'
+    fbBox.textContent=q.generator&&!exam?'উত্তর জমা দিলে সঠিক উত্তর ও ব্যাখ্যা দেখতে পাবে।':exam?'Answers lock on submission. Review opens after the final question.':'Answer details · Submit, then select Prove It to see the explanation.'
 
     renderAnswer(q,area,fbBox);
     // controls
     const ctl=h('div',{class:'row',style:'margin-top:16px'});
     box.appendChild(ctl)
     const button=(text,onclick)=>ctl.appendChild(h('button',{class:'btn',text,onclick}))
-    if(exam&&q.type==='bangla'){
+    if(exam&&!q.generator&&q.type==='bangla'){
       const fb=checked[idx]
       fbBox.textContent='উত্তর বেছে বা লিখে জমা দাও। এখানেই কারণ দেখতে পাবে।'
       if(!fb)button('উত্তর জমা দাও',check)
@@ -169,7 +169,8 @@ function Runner(root,cfg){
   function check(){
     if(done||submitted)return
     if(!answered(idx))return toast('Please answer first · আগে উত্তর দিন')
-    if(exam&&qs[idx].type==='bangla'){
+    if(!exam&&qs[idx].generator){submitted=true;return prove()}
+    if(exam&&!qs[idx].generator&&qs[idx].type==='bangla'){
       checked[idx]=gradeAt(idx)
       submitted=true
       render()

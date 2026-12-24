@@ -63,7 +63,7 @@ const Ninja=(()=>{
    if(a.hash)return location.replace('#'+a.hash)
    if(a.kind==='Exam')return P.resumeExam(a)
    if(a.kind==='Word test')return P.resumeWords(a)
-   P.launch(a.title,a.questions,{src:a.src,back:a.back||'#home'})
+   P.launch(a.title,a.questions,{src:a.src,back:a.back||'#home',again:a.questions?.[0]?.generator?()=>Arena.launch(a.questions[0].generator):undefined})
  }
  const home=P.home
  P.home=function(){

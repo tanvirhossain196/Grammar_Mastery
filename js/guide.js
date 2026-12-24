@@ -77,7 +77,7 @@ const Guide=(()=>{
    m.querySelector('#topics').innerHTML=list.map(t=>{
     const a=S.S.pending?.[id(t.i)],i=t.i
     const line=q&&t.sections.flatMap(s=>s.lines).map(l=>l[1].join(' ')).find(v=>norm(v).includes(q))
-    return `<a class="card context-tile" href="#topic-${i}" data-ch="${t.chapter}"><small><i>${String(t.i+1).padStart(2,"0")}</i> ${t.chapter?'CH '+String(t.chapter).padStart(2,'0')+' · ':''}${part[t.chapter]}</small><strong>${esc(label(i))}</strong>${line?`<span class="snippet">${esc(line.replaceAll('**',''))}</span>`:''}<footer><span>p. ${t.page}${t.ex?' · '+t.ex.length+' Q':''}</span><b>${done(i)?'✓ Done':a?'Continue '+a.pct+'%':'Open →'}</b></footer></a>`
+    return `<a class="card context-tile" href="#topic-${i}" data-ch="${t.chapter}">${Desk.pic(label(i),i)}<small><i>${String(t.i+1).padStart(2,"0")}</i> ${t.chapter?'CH '+String(t.chapter).padStart(2,'0')+' · ':''}${part[t.chapter]}</small><strong>${esc(label(i))}</strong>${line?`<span class="snippet">${esc(line.replaceAll('**',''))}</span>`:''}<footer><span>p. ${t.page}${t.ex?' · '+t.ex.length+' Q':''}</span><b>${done(i)?'✓ Done':a?'Continue '+a.pct+'%':'Open →'}</b></footer></a>`
    }).join('')||'<p>No matches. Try another word or clear the filters.</p>'
   }
   input.oninput=select.onchange=state.onchange=draw;draw()

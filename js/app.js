@@ -12,7 +12,7 @@ function toggleTheme(){ST.S.theme=theme()==='dark'?'light':'dark';ST.save();appl
 function chrome(){
   const side=$('#side');
   const link=(k,ic,en,bn)=>`<a href="#${k}" data-nav="${k}" data-tip="${en}" title="${en}"><span class="ic">${ic}</span><span class="lbl">${en}${bn?`<small>${bn}</small>`:''}</span></a>`;
-  side.innerHTML=`<div class="side-head"><button class="side-toggle" id="side-toggle" aria-label="Open or close menu" aria-expanded="true">☰</button><span class="side-title">MENU<small>Ninja Grammar</small></span></div>`+NAV.map(n=>link(n[0],n[1],n[2],n[3])).join('')+`<div class="sep">Tools</div>`+link('revision','🔁','Revision Center','')+link('verbs','🔤','Verb Forms','')+link('exam-identify','🎯','Identify the Tense','')+link('profile','👤','Profile','');
+  side.innerHTML=`<div class="side-head"><div class="wordmark"><img src="logo.svg" width="36" alt=""><strong>Ninja <em>Grammar</em></strong></div><button class="side-toggle" id="side-toggle" aria-label="Toggle sidebar" aria-expanded="true"><svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 3v18"/></svg></button></div>`+NAV.map(n=>link(n[0],n[1],n[2],n[3])).join('')+`<div class="sep">Tools</div>`+link('revision','🔁','Revision Center','')+link('verbs','🔤','Verb Forms','')+link('exam-identify','🎯','Identify the Tense','')+link('profile','👤','Profile','')+link('study','◈','Smart Study','ভর্তি প্রস্তুতি')+link('studio','⚙','Admin','কনটেন্ট ও রিপোর্ট');
   document.querySelectorAll('#side a').forEach(a=>{if(a.dataset.nav==='exam-identify')a.dataset.nav='identify';});
   $('#bottom').innerHTML=BOT.map(k=>{const n=NAV.find(x=>x[0]===k);return `<a href="#${k}" data-nav="${k}"><span>${n[1]}</span>${n[2]}</a>`;}).join('');
   $('#side-toggle').onclick=toggleSide;
@@ -32,11 +32,11 @@ function route(){
   const m=hash.match(/^(lesson|exam|result|review)-(.+)$/);
   const vm=hash.match(/^(vocab|vtest)-(.+)$/);
   try{
-    if(hash==='bangla')Bangla.home();else if(/^bangla-\d+$/.test(hash))Bangla.lesson(+hash.slice(7));else if(hash==='bnhistory')Tests.list('বাংলা ব্যাকরণ');else if(hash.startsWith('postests-'))Tests.pos(hash.slice(9));else if(hash.startsWith('attempt-'))Tests.review(hash.slice(8));else if(hash==='contexts'||hash.startsWith('subject-'))Guide.library(hash.slice(8));else if(/^topic-\d+$/.test(hash))Guide.topic(+hash.slice(6));else if(hash.startsWith("continue-"))Ninja.resume(hash.slice(9));else if(vm){if(vm[1]==='vocab')P.vocabCat(vm[2]);else P.vocabTest(vm[2]);}
+    if(Arena.enter(hash)||Smart.route(hash)){}else if(hash==='bangla')Bangla.home();else if(/^bangla-\d+$/.test(hash))Bangla.lesson(+hash.slice(7));else if(hash==='bnhistory')Tests.list('বাংলা ব্যাকরণ');else if(hash.startsWith('postests-'))Tests.pos(hash.slice(9));else if(hash.startsWith('attempt-'))Tests.review(hash.slice(8));else if(hash==='contexts'||hash.startsWith('subject-'))Guide.library(hash.slice(8));else if(/^topic-\d+$/.test(hash))Guide.topic(+hash.slice(6));else if(hash.startsWith("continue-"))Ninja.resume(hash.slice(9));else if(vm){if(vm[1]==='vocab')P.vocabCat(vm[2]);else P.vocabTest(vm[2]);}
     else if(m){const k=m[1],id=m[2];if(k==='lesson')P.lesson(id);else if(k==='exam')P.exam(id);else P.result(id);}
     else if(ROUTES[hash])ROUTES[hash]();else P.notFound();
   }catch(e){console.error(e);P.setPage(`<div class="card"><h2>Something went wrong</h2><p class="muted">এই পেজটি দেখাতে সমস্যা হয়েছে। হোমে ফিরে যান।</p><a class="btn" href="#home">Home</a></div>`);}
-  Ninja.track(hash);Design.page();Tests.decorate(hash);StudyTime.render(hash);
+  Ninja.track(hash);Design.page();Tests.decorate(hash);Smart.decorate(hash);Recall.reset(hash);Arena.links(hash);StudyTime.render(hash);Desk.render(hash);
   markNav();$('#main').focus({preventScroll:true});
 }
 /* search */

@@ -327,6 +327,7 @@ function translate(q,resp){
   return E.checkSentence(normal(resp||''),variants,q.t,{strict:true})
 }
 function grade(q,resp){
+  if(q.generator)return Arena.grade(q,resp)
   if(q.type==="bangla")return Bangla.grade(q,resp)
   if(q.guide!=null)return Guide.grade(q,resp)
   if(q.freeLab||q.bnWrite){

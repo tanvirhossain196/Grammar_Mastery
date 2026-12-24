@@ -66,6 +66,6 @@ const Sync=(()=>{
     })
    }
  }
- return {save,load,controls,get online(){return !!account}}
+ return {save,load,controls,get identity(){return account?.id},get online(){return !!account}}
 })()
 addEventListener('pagehide',()=>TM_STORE.flush())

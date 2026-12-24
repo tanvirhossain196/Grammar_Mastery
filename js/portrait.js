@@ -44,18 +44,18 @@ const Portrait=(()=>{
    return save('Time',count,i=>{
      const part=rows.slice(28*i,28*i+28),h=Math.max(1580,1300+part.length*78)
      const c=base('সময় রিপোর্ট',(TM_STORE.S.profile?.name||'Learner')+'    /    '+rows.at(-1)[0]+(rows.length>1?'  —  '+rows[0][0]:''),h),x=c.getContext('2d')
-     const secs=values.reduce((a,v)=>{const [h,m,s]=v.split(':').map(Number);return a+h*3600+m*60+s},0)
+     const secs=values.slice(0,4).reduce((a,v)=>{const [h,m,s]=v.split(':').map(Number);return a+h*3600+m*60+s},0)
      const total=[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(v=>String(v).padStart(2,'0')).join(':')
      panel(x,330,175,'#ffe9ad')
-     text(x,'মোট সময়',88,437,50);x.textAlign='right';text(x,total,990,446,76)
+     text(x,'সক্রিয় সময়',88,437,50);x.textAlign='right';text(x,total,990,446,76)
      values.forEach((v,j)=>{
-       const y=540+j*118;panel(x,y,102);x.textAlign='left'
-       text(x,names[j],90,y+68,41);x.textAlign='right';text(x,v,984,y+70,46)
+       const y=520+j*84;panel(x,y,76);x.textAlign='left'
+       text(x,names[j],90,y+52,36);x.textAlign='right';text(x,v,984,y+53,37)
      })
      x.textAlign='left';text(x,'দিনভিত্তিক হিসাব',60,970,42)
      panel(x,1002,78*(part.length+1))
      ;[['তারিখ',...names],...part].forEach((r,j)=>r.forEach((v,k)=>{
-       x.textAlign=k?'right':'left';text(x,v,[78,535,775,999][k],1054+j*78,34,j?'#183c3b':'#10786f',220,j?500:700)
+       x.textAlign=k?'right':'left';text(x,v,[78,389,544,699,854,1009][k],1054+j*78,26,j?'#183c3b':'#10786f',146,j?500:700)
      }))
      x.textAlign='left';text(x,'সময়  •  ঘণ্টা : মিনিট : সেকেন্ড',60,h-140,32)
      footer(x,h,(i+1)+' / '+count);return c
