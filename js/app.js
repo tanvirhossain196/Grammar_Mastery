@@ -3,7 +3,7 @@
 'use strict';
 const E=G.TM_ENGINE,ST=G.TM_STORE,UI=G.TM_UI,P=G.TM_PAGES,Q=G.TM_Q;const {h,esc,toast,modal}=UI;
 const $=(s)=>document.querySelector(s);
-const NAV=[['home','🏠','Home','হোম'],['learn','📘','Tense','কাল'],['contexts','◈','Parts of Speech','পদ পরিচয়'],['bangla','অ','বাংলা ব্যাকরণ','পাঠ ও পরীক্ষা'],['vocab','📚','Vocabulary','শব্দভাণ্ডার'],['practice','🧪','Practice','অনুশীলন'],['exams','📝','Exams','পরীক্ষা'],['lab','✍','Sentence Lab','বাক্য গঠন'],['routine','🗓','Study Planner','স্টাডি রুটিন'],['mistakes','🛠','My Mistakes','আমার ভুল'],['history','◴','Test History','পরীক্ষার ইতিহাস'],['progress','📊','Progress','অগ্রগতি'],['about','ℹ','About','পরিচিতি']];
+const NAV=[['home','🏠','Home','হোম'],['learn','📘','Tense','কাল'],['contexts','◈','Parts of Speech','পদ পরিচয়'],['bangla','অ','বাংলা ব্যাকরণ','পাঠ ও পরীক্ষা'],['vocab','📚','Vocabulary','শব্দভাণ্ডার'],['speak','🎙','Speaking','কথা বলো'],['tap','◎','Tap & Prove','বাক্য বিশ্লেষণ'],['practice','🧪','Practice','অনুশীলন'],['exams','📝','Exams','পরীক্ষা'],['lab','✍','Sentence Lab','বাক্য গঠন'],['routine','🗓','Study Planner','স্টাডি রুটিন'],['mistakes','🛠','My Mistakes','আমার ভুল'],['history','◴','Test History','পরীক্ষার ইতিহাস'],['progress','📊','Progress','অগ্রগতি'],['about','ℹ','About','পরিচিতি']];
 const BOT=['home','learn','practice','exams','progress'];
 const section=(hash)=>{const k=(hash||'home').split('-')[0];return {postests:'contexts',attempt:'history',course:'learn',subject:'contexts',topic:'contexts',lesson:'learn',exam:'exams',result:'exams',review:'exams',verbs:'practice',identify:'exams',revision:'learn',vtest:'vocab'}[k]||k;};
 function theme(){return ST.S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');}
@@ -23,7 +23,7 @@ const mobile=()=>innerWidth<=860;
 function syncSide(){const app=$('.app');if(!mobile())app.classList.toggle('collapsed',!!ST.S.rail);else app.classList.remove('collapsed');const open=$('#side').classList.contains('open');const t=$('#side-toggle');if(t)t.setAttribute('aria-expanded',String(mobile()?open:!ST.S.rail));const bd=$('#backdrop');if(bd)bd.classList.toggle('on',mobile()&&open);}
 function toggleSide(){if(mobile())$('#side').classList.toggle('open');else{ST.S.rail=!ST.S.rail;ST.save();}syncSide();}
 function markNav(){const hid=location.hash.slice(1);const s=hid==='exam-identify'?'identify':section(hid);document.querySelectorAll('[data-nav]').forEach(a=>{const k=a.dataset.nav;a.classList.toggle('on',k===s||k===hid.split('-')[0]&&['revision','verbs','identify','profile'].includes(k)||(k==='identify'&&hid==='exam-identify'));if(k===s||a.classList.contains('on'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
-const ROUTES={home:()=>P.home(),learn:()=>Tests.tenses(),course:()=>P.learn(),history:()=>Tests.list(),postests:()=>Tests.pos(),practice:()=>P.practice(),exams:()=>P.exams(),lab:()=>P.lab(),routine:()=>P.routine(),vocab:()=>P.vocab(),mistakes:()=>P.mistakes(),progress:()=>P.progress(),about:()=>P.about(),revision:()=>P.revision(),verbs:()=>P.verbs(),profile:()=>P.profile(),identify:()=>{location.replace('#exam-identify');}};
+const ROUTES={speak:Skills.speak,tap:Skills.tap,'tap-history':Skills.tap,drills:Skills.drills,home:()=>P.home(),learn:()=>Tests.tenses(),course:()=>P.learn(),history:()=>Tests.list(),postests:()=>Tests.pos(),practice:()=>P.practice(),exams:()=>P.exams(),lab:()=>P.lab(),routine:()=>P.routine(),vocab:()=>P.vocab(),mistakes:()=>P.mistakes(),progress:()=>P.progress(),about:()=>P.about(),revision:()=>P.revision(),verbs:()=>P.verbs(),profile:()=>P.profile(),identify:()=>{location.replace('#exam-identify');}};
 function route(){
   let hash=decodeURIComponent(location.hash.slice(1))||'home';
   Ninja.leave();if(P._cleanup){P._cleanup();P._cleanup=null;}
@@ -90,7 +90,7 @@ async function boot(){
   if(!ST.S.profile)setTimeout(onboarding,300);
 }
 let inited=false;
-function init(){if(inited){boot();return;}inited=true;
+function init(){if(inited){boot();return;}inited=true;history.replaceState(null,'',location.pathname+location.search+'#home');
   $('#btn-theme').onclick=toggleTheme;$('#btn-fs').onclick=toggleFs;$('#btn-install').onclick=installApp;document.addEventListener('fullscreenchange',syncFs);document.addEventListener('webkitfullscreenchange',syncFs);$('#btn-dl').onclick=()=>P.downloadCenter();
   const fx=document.createElement('button');fx.className='focus-exit';fx.textContent='⛶ Exit full screen';fx.onclick=toggleFs;document.body.appendChild(fx);const bd=document.createElement('div');bd.id='backdrop';bd.onclick=()=>{$('#side').classList.remove('open');syncSide();};document.body.appendChild(bd);$('#btn-menu').onclick=toggleSide;window.addEventListener('resize',syncSide);
   window.addEventListener('hashchange',route);document.addEventListener('click',(e)=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey)return;const h=a.getAttribute('href');if(h&&h.length>1&&h===location.hash){e.preventDefault();route();}});initSearch();boot();}

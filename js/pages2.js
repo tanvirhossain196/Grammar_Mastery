@@ -117,7 +117,7 @@ P.result=function(ts,review){
   const f=(w)=>m.querySelectorAll('#rv .rv').forEach(el=>el.style.display=(w&&el.dataset.ok==='1')?'none':'');
   m.querySelectorAll('[data-sim]').forEach(b=>b.onclick=()=>{const x=d[+b.dataset.sim];try{P.launch('Similar question',[rec.questions?.[+b.dataset.sim]||Q.gen(x.type,x.t>=0?x.t:0)],{src:'similar',back:'#result-'+rec.ts});}catch(e){toast('Could not build a similar question');}});
   const rn=m.querySelector('#rs-new');if(rn)rn.onclick=()=>P.runStandard(rec.id,+m.querySelector('#rs-n').value);
-  m.querySelector('#rt-img').onclick=async()=>{const b=m.querySelector('#rt-img');b.disabled=true;await P.saveResultImage(rec);b.disabled=false;};
+  Report16.add(m.querySelector('#rt-img').parentElement,rec);m.querySelector('#rt-img').onclick=async()=>{const b=m.querySelector('#rt-img');b.disabled=true;await P.saveResultImage(rec);b.disabled=false;};
   const rm=m.querySelector('#rt-mine');if(rm)rm.onclick=()=>{const qs=[];d.filter(x=>!x.correct).slice(0,20).forEach(x=>{try{qs.push(rec.questions?.[d.indexOf(x)]||Q.gen(x.type,x.t>=0?x.t:0));}catch(e){}});if(!qs.length){toast('Nothing to retake');return;}P.launch('Retake: my mistakes',qs,{src:'retake',back:'#result-'+rec.ts});};
   m.querySelector('#rv-all').onclick=()=>f(false);m.querySelector('#rv-wrong').onclick=()=>f(true);if(wrong.length&&!rec.questions?.[0]?.generator&&rec.questions?.[0]?.type!=='bangla')f(true);
   if(rec.questions?.[0]?.type==='bangla'){
@@ -161,7 +161,7 @@ P.examImage=async function(rec){
   const S=ST.S,pr=S.profile||{name:'Learner'};const d=rec.details;const FF="'Hind Siliguri','Inter',system-ui,sans-serif";
   const tt=[...Array(12)].map(()=>[0,0]);d.forEach(x=>{if(x.t>=0&&x.t<12){tt[x.t][0]+=x.score;tt[x.t][1]++;}});const tr=tt.map((x,i)=>({i,n:x[1],p:x[1]?Math.round(x[0]/x[1]*100):null})).filter(x=>x.n);
   const cats={};d.filter(x=>!x.correct&&x.cat).forEach(x=>cats[x.cat]=(cats[x.cat]||0)+1);const cl=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const pasteLines=PasteReport.lines(rec),W=1080,H=pasteLines.length*34+Math.max(1500,820+tr.length*46+cl.length*44+120);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const pasteLines=PasteReport.lines(rec),W=1080,H=80+pasteLines.length*34+Math.max(1500,820+tr.length*46+cl.length*44+120);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.fillStyle='#EDF3F1';x.fillRect(0,0,W,H);
   let g=x.createLinearGradient(0,0,W,260);g.addColorStop(0,'#0B4744');g.addColorStop(1,'#14867C');x.fillStyle=g;x.fillRect(0,0,W,260);
   x.fillStyle='#F59E0B';x.beginPath();x.roundRect(40,36,64,64,18);x.fill();x.fillStyle='#3b2600';x.font=`800 30px ${FF}`;x.textAlign='center';const logo=document.querySelector('#topbar .logo');if(logo?.naturalWidth)x.drawImage(logo,40,36,64,64);else x.fillText('NG',72,80);
@@ -180,7 +180,7 @@ P.examImage=async function(rec){
   y+=60;x.fillStyle='#12292B';x.font=`800 30px ${FF}`;x.fillText('Mistake analysis',40,y);
   if(!cl.length){y+=46;x.fillStyle='#10B981';x.font=`600 22px ${FF}`;x.fillText('No mistakes in this test — excellent!',40,y);}
   cl.forEach(([k,n])=>{y+=44;x.fillStyle='#12292B';x.font=`600 20px ${FF}`;x.fillText((E.CAT[k]||k).slice(0,34),40,y);x.fillStyle='#DAE5E2';x.beginPath();x.roundRect(430,y-20,500,22,11);x.fill();x.fillStyle='#F59E0B';x.beginPath();x.roundRect(430,y-20,Math.max(14,500*n/Math.max(...cl.map(z=>z[1]))),22,11);x.fill();x.fillStyle='#12292B';x.fillText(String(n),945,y);});
-  x.fillStyle='#0F4C49';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font=`500 20px ${FF}`;x.fillText('Ninja Grammar  ·  Produced by MD TANVIR HOSSAIN',40,H-28);
+  x.fillStyle='#0F4C49';x.fillRect(0,H-70,W,70);x.fillStyle='#104b47';x.font='600 24px '+FF;x.fillText('Session  '+Report16.clock(rec.seconds)+'     •     Study  '+Report16.clock(rec.daily?.[0])+'     •     Practice  '+Report16.clock(rec.daily?.[1]),40,H-100,995);x.fillStyle='#fff';x.font=`500 20px ${FF}`;x.fillText('Ninja Grammar  ·  Produced by MD TANVIR HOSSAIN',40,H-28);
   return c;};
 P._mistakeAnalysis=function(rec){
   const d=rec.details;const wrong=d.filter(x=>!x.correct);if(!wrong.length)return `<div class="card" style="margin-top:16px"><h3 style="margin-top:0">🔍 Mistake Analysis</h3><p>🎉 এই টেস্টে কোনো ভুল নেই—দারুণ! আরও কঠিন পরীক্ষা দিয়ে নিজেকে চ্যালেঞ্জ করুন।</p></div>`;

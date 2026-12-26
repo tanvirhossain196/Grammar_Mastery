@@ -199,7 +199,7 @@ function choiceQ(type,t,res,prompt,opts,ansIdx,extra){
   return setDiff(mk(type,t,Object.assign({kind:'choice',prompt,options,answer,res,key:type+'|'+(res?res.text:prompt)},extra||{})),t);
 }
 function sentenceQ(type,t,res,prompt,stem,bn,accepted,extra){
-  const tapOpts=(()=>{const d=distractSentences(res,3);if(d.length<2)return null;return d;})();
+  const tapOpts=type==="b2e"?uniq(shuffle(T.map((_,i)=>i).filter(i=>i!==t)).map(i=>E.make(i,res.pol,res.subjRaw,res.verb,res.obj,res.tail).text).filter(x=>x!==res.text)).slice(0,3):(()=>{const d=distractSentences(res,3);if(d.length<2)return null;return d;})();
   const cards=cardsOf(res.text);
   let q=mk(type,t,Object.assign({kind:'sentence',prompt,stem,bn,accepted,res,answerText:res.text,cards:shuffle(cards),
      tap:tapOpts?shuffle([res.text,...tapOpts]):null,key:type+'|'+(stem||'')+'|'+res.text},extra||{}));
@@ -233,10 +233,33 @@ G_.identify=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),
   return choiceQ('identify',t,res,'Identify the tense of this sentence (এই বাক্যের Tense কী?)',[T[t].en,...dis.map(i=>T[i].en)],0,{stem:res.text,cat:'tense',bn:ex.bn&&res.pol==='a'?ex.bn:''});};
 G_.b2e=(t)=>{const ex=exOf(t,true);let pol='a',bn=ex.bn;const r=Math.random();if(r<.25&&ex.bnN){pol='n';bn=ex.bnN;}else if(r<.45&&ex.bnQ){pol='q';bn=ex.bnQ;}
   const res=build(t,ex,pol,ex.s);return sentenceQ('b2e',t,res,'Translate into English (ইংরেজিতে অনুবাদ করো)',bn,bn,acceptedFor(res),{cat:'trans',hintTense:T[t].en,stemIsBn:true});};
-G_.e2b=(t)=>{const ex=exOf(t,true);const res=build(t,ex,'a',ex.s);
-  const pool=[];for(let k=0;k<12;k++)D.EX[k].forEach(e=>{if(e.bn&&e.bn!==ex.bn)pool.push(e);});
-  const same=D.EX[t].filter(e=>e.bn&&e.bn!==ex.bn);const dis=shuffle(uniq([...shuffle(same).slice(0,2).map(e=>e.bn),...shuffle(pool).slice(0,6).map(e=>e.bn)])).slice(0,3);
-  return choiceQ('e2b',t,res,'Choose the correct Bangla meaning (সঠিক বাংলা অর্থ বাছাই করো)',[ex.bn,...dis],0,{stem:res.text,cat:'trans',bn:ex.bn});};
+// Contrast a single event, holding actor and object constant.
+const events=[
+ ['buy','a new dress','একটি নতুন জামা','কেনে কিনছে কিনেছে কিনল কিনছিল কিনেছিল কিনবে কিনতে কিনে'],
+ ['write','a letter','একটি চিঠি','লেখে লিখছে লিখেছে লিখল লিখছিল লিখেছিল লিখবে লিখতে লিখে'],
+ ['watch','a movie','একটি সিনেমা','দেখে দেখছে দেখেছে দেখল দেখছিল দেখেছিল দেখবে দেখতে দেখে'],
+ ['play','football','ফুটবল','খেলে খেলছে খেলেছে খেলল খেলছিল খেলেছিল খেলবে খেলতে খেলে'],
+ ['make','a kite','একটি ঘুড়ি','বানায় বানাচ্ছে বানিয়েছে বানাল বানাচ্ছিল বানিয়েছিল বানাবে বানাতে বানিয়ে'],
+ ['wash','the car','গাড়িটি','ধোয় ধুচ্ছে ধুয়েছে ধুল ধুচ্ছিল ধুয়েছিল ধোবে ধুতে ধুয়ে'],
+ ...['clean|the room|ঘরটি পরিষ্কার','cook|dinner|রাতের খাবার রান্না','build|a house|একটি বাড়ি নির্মাণ','clean|the kitchen|রান্নাঘর পরিষ্কার','cook|rice|ভাত রান্না'].map(x=>[...x.split('|'),'করে করছে করেছে করল করছিল করেছিল করবে করতে করে'])
+]
+function contrast(t){
+ const [v,o,b,forms]=pick(events.slice(t%4===3?1:0)),f=forms.split(' ')
+ const [s,bn]=pick([['she','সে'],['he','সে'],['they','তারা'],['Mina','মিনা'],['Rafi','রাফি']])
+ const len=pick([['for an hour','এক ঘণ্টা'],['for two hours','দুই ঘণ্টা'],['for thirty minutes','ত্রিশ মিনিট']])
+ const form=[f[0],f[1],f[2],f[1],f[3],f[4],f[5],f[4],f[6],f[7]+' থাকবে',f[8]+' ফেলবে',f[7]+' থাকবে']
+ const pool=t%4===3?[3,7,11,5]:t===4?[4,1,2,8]:[t,...shuffle([0,1,2,5,8,9,10].filter(i=>i!==t)).slice(0,3)]
+ return pool.map(i=>{
+  const tail=i%4===3?len[0]:i===6?'before noon':i===10?'by noon':''
+  const prefix=i%4===3?len[1]+' ধরে ':i===6?'দুপুরের আগেই ':i===10?'দুপুরের মধ্যে ':''
+  return {res:E.make(i,'a',s,v,o,tail),bn:bn+' '+prefix+b+' '+(i===4&&v==='buy'?'কিনেছিল':form[i])+'।'}
+ })
+}
+G_.e2b=t=>{
+ const rows=contrast(t),{res,bn}=rows[0]
+ return choiceQ('e2b',t,res,'কাজের সময় ও অবস্থা মিলিয়ে সঠিক অনুবাদ বাছো।',rows.map(x=>x.bn),0,{stem:res.text,cat:'trans',bn})
+}
+
 G_.correct=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const cs=corrupt(res);if(!cs.length)return G_.correct(t);const c=pick(cs);
   return sentenceQ('correct',t,res,'Correct the incorrect sentence (ভুল বাক্যটি শুদ্ধ করো)',c.text,'',acceptedFor(res),{cat:CAT_OF_KIND[c.kind]||'verbform',wrongInfo:c,key:'correct|'+c.text});};
 G_.findmistake=(t)=>{const ex=exOf(t);const res=build(t,ex,pick(['a','a','n','q']),subjFor(ex,!ex.bn));const cs=corrupt(res).filter(c=>c.kind!=='missaux');if(!cs.length)return G_.findmistake(t);const c=pick(cs);
@@ -268,8 +291,10 @@ G_.chooseformula=(t)=>{const ex=exOf(t);const pol=pick(['a','a','n','q']);const 
   return choiceQ('chooseformula',t,res,`Choose the formula that matches this ${POL_BN[pol].split(' ')[0]} sentence (সঠিক সূত্র বাছাই করো)`,[F[t][pol],...others.map(i=>F[i][pol])],0,{stem:res.text,cat:'tense'});};
 G_.matchformula=(t)=>{const ts=shuffle([...Array(12).keys()]).slice(0,4);if(!ts.includes(t))ts[0]=t;
   return setDiff(mk('matchformula',t,{kind:'match',prompt:'Match each tense with its formula (Tense-এর সঙ্গে সূত্র মেলাও)',pairs:ts.map(i=>({l:T[i].en,r:F[i].a})),rightOrder:shuffle([0,1,2,3]),cat:'tense',key:'mf|'+ts.sort().join()}),t);};
-G_.matchbn=(t)=>{const l=shuffle(D.EX[t].filter(e=>e.bn)).slice(0,2);const o=shuffle(D.EX[(t+1+rnd(11))%12].filter(e=>e.bn)).slice(0,2);const all=[...l,...o];
-  return setDiff(mk('matchbn',t,{kind:'match',prompt:'Match each English sentence with its Bangla meaning (ইংরেজি বাক্যের সঙ্গে বাংলা অর্থ মেলাও)',pairs:all.map(e=>({l:E.make(e.t,'a',e.s,e.v,e.o,e.tail).text,r:e.bn})),rightOrder:shuffle([0,1,2,3]),cat:'trans',key:'mb|'+all.map(e=>e.id).sort().join()}),t);};
+G_.matchbn=t=>{
+ const pairs=shuffle(contrast(t).map(x=>({l:x.res.text,r:x.bn})))
+ return setDiff(mk('matchbn',t,{kind:'match',prompt:'একই কাজের চারটি সময় মিলিয়ে দেখো',pairs,rightOrder:shuffle([0,1,2,3]),cat:'trans',key:'mb|'+pairs.map(x=>x.l).sort().join()}),t)
+};
 G_.complete=(t)=>{const ex=exOf(t,Math.random()<.4);const res=build(t,ex,'a',subjFor(ex,!ex.bn));const words=res.text.replace(/[.?!]$/,'').split(' ');
   const cut=res.aux.length?words.findIndex((w,i)=>i>0&&strip(w).toLowerCase()===res.aux[0])+1:2;if(cut<=0||words.length-cut<2)return G_.complete(t);
   const head=words.slice(0,cut).join(' ');const rest=words.slice(cut).join(' ');
@@ -332,9 +357,12 @@ function grade(q,resp){
   if(q.guide!=null)return Guide.grade(q,resp)
   if(q.freeLab||q.bnWrite){
     const normBn=x=>x.normalize('NFC').replace(/[।.!?,]/g,'').trim().replace(/\s+/g,' ').replace(/^ও /,'সে ').replace(/প্রত্যেক দিন/g,'প্রতিদিন').replace(/প্রতি দিন/g,'প্রতিদিন')
+      .replace(/একটা /g,'একটি ').replace(/নতুন পোশাক/g,'নতুন জামা')
+      .replace(/কিনেছিলো$/,'কিনেছিল').replace(/কিনলো$/,'কিনল').replace(/দুই ঘণ্টা/g,'দু ঘণ্টা')
+      .replace(/ঘন্টা/g,'ঘণ্টা').replace(/৩০ মিনিট/g,'ত্রিশ মিনিট')
     const det=q.freeLab?E.detect(resp):null
     const issues=q.freeLab?G.TM_PAGES.quickIssues(resp,det>=0?det:q.t):[]
-    const correct=q.freeLab?det===q.t&&!issues.length&&E.toks(resp).length>=2:normBn(resp)===normBn(q.bn)
+    const correct=q.freeLab?det===q.t&&!issues.length&&E.toks(resp).length>=2:([q.bn,...(q.t===4?[q.bn.replace(/কিনেছিল$/,'কিনল').replace(/কিনেছিল।$/,'কিনল।')]:[])]).some(b=>normBn(resp)===normBn(b))
     const why=(q.freeLab?('Detected tense · '+(T[det]?.en||'Unknown')+' '+issues.map(x=>x.bn).join(' ')):q.stem)+' · '+T[q.t].en+' · '+D.TM[q.t].rationale
     return finalizeFeedback(q,{correct,score:+correct,yours:resp,answer:q.freeLab?(correct?resp:F[q.t].a):q.bn,correctLabel:'Correct',result:correct?'Correct':'Wrong',why,rule:F[q.t].a,cat:'trans'})
   }

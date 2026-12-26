@@ -9,7 +9,7 @@ const Ninja=(()=>{
  function complete(k,r={}){
    const a=ST.S.pending?.[k]
    if(!a)return
-   const entry={kind:a.kind,title:a.title,ts:r.ts||Date.now(),score:r.score,max:r.max,pct:r.pct,pasted:r.pasted,pasteQuestions:r.pasteQuestions,pasteUnknown:r.pasteUnknown}
+   const entry={seconds:r.seconds,daily:r.daily,kind:a.kind,title:a.title,ts:r.ts||Date.now(),score:r.score,max:r.max,pct:r.pct,pasted:r.pasted,pasteQuestions:r.pasteQuestions,pasteUnknown:r.pasteUnknown}
    if(a.kind==='Learn'||a.kind==='Word test'){
      entry.questions=a.questions||a.qs
      entry.scope=a.scope;entry.mode=a.mode;entry.src=a.src

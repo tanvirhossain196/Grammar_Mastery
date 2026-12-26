@@ -66,3 +66,15 @@ Open #study and #studio. See SMART-STUDY.md for usage, permissions, local upload
 ## Category exams and practice
 Open Exams or Practice and choose Tense, Parts of Speech or বাংলা ব্যাকরণ. Choose a chapter, topic, format and size. The generator filters full question stems in available saved history and pending attempts. Names and sentence structures may recur. When the pool runs short choose a smaller set, broaden the selection or allow reuse. History retries intentionally replay the original questions. Legacy tests use their own question pools.
 Run python tests/categories.py with the app on port 8080 and Playwright and Chromium installed.
+
+## Release 15
+Use this directory (the one containing index.html) as the project root.
+For Vercel static hosting the included vercel.json builds dist with node build.mjs.
+Each build assigns a new identifier and cache-busts script and stylesheet URLs.
+Static hosting uses browser storage. For the account API and persistent sync run
+server.py with persistent SQLite storage, or use the Dockerfile. Restart the
+Flask process after deployment. Do not publish the database.
+On HTTPS, home-screen installations use the same online site. Tabs check the
+version every 90 seconds while visible and on returning to the app. Changes
+are applied on Home after pending sync finishes. The application needs network
+access. An older build must load this version once to enable these checks.

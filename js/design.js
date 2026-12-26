@@ -19,6 +19,7 @@ const Design=(()=>{
  'M12 12A5 5 0 1 0 12 2A5 5 0 1 0 12 12 M3 22Q3 15 12 15T21 22'
  ]
  paths.push('M2 9L12 4L22 9L12 14Z M6 11V17Q12 22 18 17V11','M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z')
+ paths.splice(5,0,'M9 5a3 3 0 016 0v7a3 3 0 01-6 0z M5 10v2a7 7 0 0014 0v-2 M12 19v3 M8 22h8','M8 12V5a2 2 0 014 0v6l2-1 6 3v5l-3 4H9L3 14l2-2 3 3 M4 6a6 6 0 0112 0')
  const icon=i=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg>`
  function nav(){
   const links=[...document.querySelectorAll('#side a')]

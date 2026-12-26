@@ -27,6 +27,7 @@ const Recall=(()=>{
     if(!q){
      delete box.dataset.running;start.disabled=false
      box.innerHTML='<h3>সঠিক '+rec.questions.filter(x=>x.ok).length+' / '+qs.length+'</h3><a class="btn sm" href="#insights">পড়ার রিপোর্ট দেখো →</a>'
+     rec.seconds=Math.floor((Date.now()-rec.ts)/1000);rec.daily=Report16.snapshot();Smart.save();Report16.add(box,{...rec,mode:"Quick practice",correct:rec.questions.filter(x=>x.ok).length,score:rec.questions.filter(x=>x.ok).length,max:qs.length})
      return
     }
     box.innerHTML='<small>'+e(title)+' · '+(i+1)+' / '+qs.length+'</small><p>বই না দেখে চেষ্টা করো। প্রথম উত্তর রিপোর্টে থাকবে।</p><b>'+e(q.prompt)+'</b><h3>'+e(q.marked).replace(/\*\*(.*?)\*\*/g,'<mark>$1</mark>')+'</h3><div class="row">'+q.options.map(x=>'<button class="btn ghost">'+e(x)+'</button>').join('')+'</div>'

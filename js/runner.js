@@ -103,7 +103,7 @@ function Runner(root,cfg){
     if(q.type==='identify'&&q.bn&&checked[idx])box.appendChild(h('div',{class:'muted',text:q.bn}));
     const area=h('div');box.appendChild(area);const fbBox=h('div');const pair=h('div',{class:'ng-pair'},[box,fbBox]);wrap.appendChild(pair)
     fbBox.className='card answer-pane'
-    fbBox.textContent=(q.generator||q.bookId!=null)&&!exam?'উত্তর জমা দিলে সঠিক উত্তর ও ব্যাখ্যা দেখতে পাবে।':exam?'Answers lock on submission. Review opens after the final question.':'Answer details · Submit, then select Prove It to see the explanation.'
+    fbBox.textContent=(q.generator||q.bookId!=null)&&!exam?'উত্তর জমা দিলে সঠিক উত্তর ও ব্যাখ্যা দেখতে পাবে।':exam?'Answers lock on submission. Review opens after the final question.':'Answer details · জমা দিলেই ফল ও ব্যাখ্যা দেখাবে।'
 
     renderAnswer(q,area,fbBox);
     // controls
@@ -126,14 +126,14 @@ function Runner(root,cfg){
       }
     }else if(exam)button(idx+1===N?'Submit & finish':'Submit & next',check)
     else if(checked[idx])button(idx+1===N?'Finish':'Next →',next).disabled=!!proofs[idx]&&!proofs[idx].done
-    else if(submitted)button('Prove It',prove)
+    else if(submitted)button('Show result',prove)
     else button('Submit answer',check)
     persist()
     root.appendChild(shell||wrap);
     if(!checked[idx]){const fi=root.querySelector('#ans-in');if(fi&&innerWidth>700)setTimeout(()=>fi.focus({preventScroll:true}),30);}
     
     if(checked[idx]&&!(exam&&q.type==="bangla"))showFb(q,fbBox);
-    if(!exam&&checked[idx]&&checked[idx].correct)proofPanel(q,fbBox);
+    if(!exam&&checked[idx]?.correct)proofPanel(q,fbBox);
   }
   
   function setR(v,mode,rerender){resp[idx]=Object.assign({mode:(resp[idx]&&resp[idx].mode)||mode},{v});if(mode)resp[idx].mode=mode;}
@@ -176,7 +176,7 @@ function Runner(root,cfg){
   function check(){
     if(done||submitted)return
     if(!answered(idx))return toast('Please answer first · আগে উত্তর দিন')
-    if(!exam&&(qs[idx].generator||qs[idx].bookId!=null)){submitted=true;return prove()}
+    if(!exam){submitted=true;return prove()}
     if(exam&&qs[idx].bookId==null&&!qs[idx].generator&&qs[idx].type==='bangla'){
       checked[idx]=gradeAt(idx)
       submitted=true
@@ -188,7 +188,7 @@ function Runner(root,cfg){
       idx++
       if(idx===N)return finish()
       render();window.scrollTo(0,0)
-    }else{submitted=true;render()}
+    }
   }
   function prove(){
     if(done||exam||!submitted||checked[idx])return
@@ -203,7 +203,7 @@ function Runner(root,cfg){
     if(!q._proof){q._proof=Q.proofOf(q.res);persist()}const pf=q._proof;if(!pf)return;
     const pr=proofs[idx];const el=h('div',{class:'proof'});
     if(!pr&&!el._open){
-      const open=h('button',{class:'btn purple',text:'Extra challenge · কেন এটাই সঠিক?',onclick:()=>{proofs[idx]={open:true};render();}});
+      const open=h('button',{class:'btn purple',text:'Prove It · কেন এটাই সঠিক?',onclick:()=>{proofs[idx]={open:true};render();}});
       if(!(proofs[idx]&&proofs[idx].open)){el.appendChild(open);el.appendChild(h('span',{class:'muted small',text:' ঐচ্ছিক — আন্দাজে নাকি বুঝে সঠিক করেছো, যাচাই করো'}));box.appendChild(el);return;}
     }
     el.appendChild(h('div',{class:'qprompt',text:'🔬 '+pf.prompt}));
@@ -213,7 +213,7 @@ function Runner(root,cfg){
       ob.appendChild(h('button',{class:'opt'+cls,text:o,disabled:pr?.pick!=null,onclick:()=>{proofs[idx]={open:true,pick:i};render()}}))
     })
     el.appendChild(ob)
-    if(pr?.pick!=null&&!pr.done)el.appendChild(h('button',{class:'btn',text:'Prove It',onclick:()=>{
+    if(pr?.pick!=null&&!pr.done)el.appendChild(h('button',{class:'btn',text:'প্রমাণ যাচাই',onclick:()=>{
       if(pr.done)return
       pr.done=true;pr.ok=pr.pick===pf.answer
       const stats=ST.S.proof??={ok:0,guess:0}
@@ -237,14 +237,14 @@ function Runner(root,cfg){
       const details=[];let score=0;
       qs.forEach((q,i)=>{const fb=answered(i)?gradeAt(i):Q.grade(q,q.kind==='match'?[]:(q.kind==='choice'?null:''));if(!answered(i)){fb.yours='(উত্তর দেওয়া হয়নি)';fb.correct=false;fb.score=0;fb.partial=false;fb.result='Unanswered';}
         score+=fb.score;if(!recorded[i])ST.record(q,fb,'exam',cfg.title);details.push({type:q.type,t:q.t,diff:q.diff,prompt:q.prompt,stem:q.stem||'',yours:fb.yours,answer:fb.answer,score:fb.score,correct:!!fb.correct,partial:!!fb.partial,why:fb.why,bn:fb.bn||'',rule:fb.rule||'',cat:fb.cat||'',remember:fb.remember||[],blocks:fb.blocks||null,matchRows:fb.matchRows||null,result:fb.result,tip:fb.tip||null,catBn:fb.catBn||'',catEn:fb.catEn||''});});
-      const rec={writeOnly:!!cfg.writeOnly,attempt,questions:qs,state:snapshot(),pasted,pasteQuestions,pasteUnknown,id:cfg.sourceId||cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
+      const rec={daily:Report16.snapshot(),writeOnly:!!cfg.writeOnly,attempt,questions:qs,state:snapshot(),pasted,pasteQuestions,pasteUnknown,id:cfg.sourceId||cfg.examId,title:cfg.title,ts:Date.now(),score:Math.round(score*100)/100,max:N,pct:Math.round(score/N*1000)/10,seconds:elapsed,details,auto:!!auto};
       ST.S.exams.push(rec);ST.S.paused=null;Ninja.complete(key,rec);ST.save();ST.flush();
       if(fs){try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}}
       cfg.onFinish&&cfg.onFinish(rec);
     }else{
       let sc=0,cor=0;qs.forEach((q,i)=>{const f=checked[i];if(f){sc+=f.score;if(f.correct)cor++;}});
       history.replaceState(null,"",cfg.back||"#practice")
-      const result={pasted,pasteQuestions,pasteUnknown,score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs,proof:null}
+      const result={seconds:elapsed,daily:Report16.snapshot(),pasted,pasteQuestions,pasteUnknown,score:sc,max:qs.length,correct:cor,pct:Math.round(sc/qs.length*100),checked,qs,proof:null}
       Ninja.complete(key,{...result,ts:Date.now(),state:snapshot()})
       cfg.onFinish?.(result)
     }

@@ -12,11 +12,21 @@ with closing(sqlite3.connect(db)) as c:
     CREATE TABLE IF NOT EXISTS writes(uid INTEGER PRIMARY KEY,last_id TEXT);
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
     """)
+from pathlib import Path
+import hashlib
+root=Path(app.root_path)
+release=hashlib.sha256(b''.join(p.read_bytes() for p in [root/'index.html',*sorted(root.glob('js/*.js')),root/'css/style.css'])).hexdigest()[:20]
+@app.after_request
+def fresh(response):
+    if request.path.endswith(('.js','.css','.html','.webmanifest')) or request.path=='/':
+        response.headers['Cache-Control']='no-cache, must-revalidate'
+    return response
+@app.get('/index.html')
 @app.get('/')
-def index():return send_from_directory(app.root_path,'index.html')
+def index():return (root/'index.html').read_text().replace('content="studio16"',f'content="{release}"')
 @app.get('/<path:path>')
 def static_file(path):
-    if not re.fullmatch(r'(source/\d+-\d+\.webp|bangla\.pdf|covers\.png|book/[aq]?\d+\.webp|manual/\w+\.webp|js/[\w-]+\.js|logo\.svg|css/style\.css|normal\.pdf|grammar\.pdf|index\.html)',path):abort(404)
+    if not re.fullmatch(r'(app[.]webmanifest|icon(?:192|512)[.]png|source/\d+-\d+\.webp|bangla\.pdf|words40[.]pdf|covers\.png|book/[aq]?\d+\.webp|manual/\w+\.webp|js/[\w-]+\.js|logo\.svg|css/style\.css|normal\.pdf|grammar\.pdf|index\.html)',path):abort(404)
     return send_from_directory(app.root_path,path)
 
 def validate(old,new):

@@ -12,7 +12,7 @@ const LV=[
 let CATS=null;
 function data(){
   if(CATS)return CATS;
-  const raw=[...NG_LIBRARY,...G.TM_VOCAB_RAW].map(c=>({section:c.section,group:c.group,id:c.id,level:c.level,title:c.title,bn:c.bn,icon:c.icon,words:c.words.map(w=>({w:w[0],bn:w[1],syn:w[2],ex:w[3],pos:w[4]||'n'}))}));
+  const raw=[...NG_LIBRARY,...Words40,...G.TM_VOCAB_RAW].map(c=>({section:c.section,group:c.group,id:c.id,level:c.level,title:c.title,bn:c.bn,icon:c.icon,words:c.words.map(w=>({w:w[0],bn:w[1],syn:w[2],ex:w[3],pos:w[4]||'n'}))}));
   raw.forEach(c=>c.words.forEach(w=>{w.cat=c.id;w.lv=c.level;}));
   CATS=raw;return CATS;
 }
@@ -34,12 +34,12 @@ P.vocab=function(){
   <div class="hero voc-hero"><h1>📚 Vocabulary Builder</h1><p>লেভেল ও বিষয় অনুযায়ী ${total}টি শব্দ—প্রতিটি কার্ডে বাংলা অর্থ, সবচেয়ে কাছের Synonym ও একটি সহজ উদাহরণ। শেখা শেষে অর্থ, Synonym ও উদাহরণের উপর টেস্ট দিন।</p>
    <div class="rt-bar"><div style="width:${Math.round(done/C.length*100)}%"></div></div><div class="small">${done}/${C.length} বিষয় শেষ · ${Object.keys(v.mark).length} শব্দ মার্ক করা</div>
    <div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn orange" href="#vtest-ALL">🎲 সব শব্দের মিশ্র টেস্ট</a>${weakN>=4?`<a class="btn ghost-w" href="#vtest-WEAK">🎯 দুর্বল শব্দ (${weakN})</a>`:''}<a class="btn ghost-w book-url" href="normal.pdf" target="_blank">Original vocabulary book · 82 pages ↗</a></div></div>
-  <nav class="row"><button class="btn" data-jump="normal">Normal Vocabulary</button><button class="btn ghost" data-jump="ielts">IELTS Vocabulary</button></nav>
-  ${['normal','ielts'].map(section=>{
+  <nav class="row"><button class="btn" data-jump="normal">Normal Vocabulary</button><button class="btn ghost" data-jump="ielts">IELTS Vocabulary</button><button class="btn ghost" data-jump="words40">40 Categories · 1,200</button></nav>
+  ${['normal','ielts','words40'].map(section=>{
     const list=C.filter(c=>c.section===section)
     return `<section id="${section}" class="vocab-section" hidden>
-    ${list.length?'':'<p class="card">এই বিভাগে এখনও কোনো শব্দ নেই।</p>'}
-    <div class="ng-grid">${[...new Set(list.map(c=>c.group))].map((name,i)=>`<article class="card"><span class="chip">${section==='normal'?'Topic '+(i+1):'IELTS'} · 40 words per level</span><h3>${esc(name)}</h3><div class="row">${list.filter(c=>c.group===name).map(c=>`<a class="btn sm ${c.level==='easy'?'':'ghost'}" href="#vocab-${c.id}">${v.learned[c.id]?'✓ ':''}${lvOf(c.level).t}</a>`).join('')}</div></article>`).join('')}</div></section>`
+    ${section==='words40'?'<p>প্রতি বিভাগে ১৫টি Easy ও ১৫টি Advanced শব্দ। <a href="words40.pdf" target="_blank">মূল বই ↗</a></p>':''}${list.length?'':'<p class="card">এই বিভাগে এখনও কোনো শব্দ নেই।</p>'}
+    <div class="ng-grid">${[...new Set(list.map(c=>c.group))].map((name,i)=>`<article class="card"><span class="chip">${section==='ielts'?'IELTS':'Topic '+(i+1)} · ${section==='words40'?15:40} words per level</span><h3>${esc(name)}</h3><div class="row">${list.filter(c=>c.group===name).map(c=>`<a class="btn sm ${c.level==='easy'?'':'ghost'}" href="#vocab-${c.id}">${v.learned[c.id]?'✓ ':''}${lvOf(c.level).t}</a>`).join('')}</div></article>`).join('')}</div></section>`
   }).join('')}
   <details id="oldwords" hidden><summary>আরও শব্দভান্ডার</summary>
   ${LV.map(L=>{const cs=C.filter(c=>!c.section&&c.level===L.k);const n=cs.reduce((s,c)=>s+c.words.length,0);const dn=cs.filter(c=>v.learned[c.id]).length;
@@ -49,10 +49,11 @@ P.vocab=function(){
   for(const level of m.querySelectorAll('.vlevel'))old.append(level)
   const tabs=m.querySelectorAll('[data-jump]')
   function pick(id){
+   sessionStorage.ngShelf=id
    for(const t of tabs){const on=t.dataset.jump===id;t.classList.toggle('ghost',!on);t.setAttribute('aria-pressed',String(on));m.querySelector('#'+t.dataset.jump).hidden=!on}
    old.hidden=id!=='normal'
   }
-  tabs.forEach(b=>b.onclick=()=>pick(b.dataset.jump));pick('normal')
+  tabs.forEach(b=>b.onclick=()=>pick(b.dataset.jump));pick(sessionStorage.ngShelf||'normal')
   return m;
 };
 
@@ -115,10 +116,11 @@ P.retryWords=(a,session)=>run(poolFor(a.scope),data().flatMap(c=>c.words),a.ques
 function run(pool,all,n,scope,mode,session,copy){
   const key=Ninja.key('Words',scope+'-'+mode+(session||'')),saved=ST.S.pending?.[key]
   history.replaceState(null,"","#continue-"+encodeURIComponent(key))
+  const started16=Date.now(),duration16=()=>Math.floor((Date.now()-started16)/1000)+(saved?.seconds||0)
   const qs=saved?.qs||copy||makeQs(pool.words,n,all,mode),v=V()
   let i=saved?.i||0,log=saved?.log||[],picks=saved?.picks||[]
   const title=pool.title+' · '+(TL[mode]||'Mixed')
-  const save=()=>Ninja.put(key,{kind:'Word test',session,title,scope,mode,qs,i,picks,log,pct:Math.floor(i*100/qs.length)})
+  const save=()=>Ninja.put(key,{kind:'Word test',seconds:duration16(),session,title,scope,mode,qs,i,picks,log,pct:Math.floor(i*100/qs.length)})
   const root=P.setPage(html(`${P.crumbs([['Home','#home'],['Vocabulary','#vocab'],pool.back[1]!=='#vocab'?pool.back:null,['Test']].filter(Boolean))}<div id="vt-root"></div>`)).querySelector('#vt-root');
   const show=()=>{
     if(i>=qs.length)return finish();
@@ -146,7 +148,7 @@ function run(pool,all,n,scope,mode,session,copy){
   const finish=()=>{
     history.replaceState(null,"","#vtest-"+scope)
     const score=log.filter(x=>x.ok).length
-    const pct=Math.round(score/qs.length*100);const rec={id:scope==='ALL'||scope==='WEAK'?scope:(scope.startsWith('L-')?scope:scope),title,pct,n:qs.length,score,ts:Date.now()};
+    const pct=Math.round(score/qs.length*100);const rec={seconds:duration16(),daily:Report16.snapshot(),mode:'Vocabulary',correct:score,id:scope==='ALL'||scope==='WEAK'?scope:(scope.startsWith('L-')?scope:scope),title,pct,n:qs.length,score,ts:Date.now()};
     v.tests.push(rec);Ninja.complete(key,{...rec,max:qs.length,log});
     const day=new Date().toISOString().slice(0,10);ST.S.activity[day]=(ST.S.activity[day]||0)+qs.length;ST.save();ST.flush&&ST.flush();
     const wrong=log.filter(x=>!x.ok);
@@ -155,7 +157,7 @@ function run(pool,all,n,scope,mode,session,copy){
      ${wrong.length?`<div class="card"><h3 style="margin-top:0">❌ যে শব্দগুলো ভুল হয়েছে (${wrong.length})</h3><div class="wgrid">${wrong.map(x=>{const w=x.q.w;return `<article class="wcard" style="--lc:#DC2626"><div class="wc-w">${esc(w.w)}</div><div class="wc-bn">${esc(w.bn)}</div><div class="wc-syn"><span>Synonym</span><b>${esc(w.syn)}</b></div><div class="wc-ex">${hi(w.ex,w.w)}</div></article>`;}).join('')}</div></div>`:'<div class="card"><p>🎉 সবগুলো সঠিক!</p></div>'}`;
     root.querySelector('#vr-new').insertAdjacentHTML('beforebegin','<a class="btn ghost" href="#attempt-'+rec.ts+'">Review answers</a><a class="btn ghost" href="#history">Test History</a>')
     root.querySelector('#vr-new').onclick=()=>run(pool,all,n,scope,mode);
-    root.querySelector('#vr-img').onclick=()=>image(title,pct,score,qs.length,wrong.map(x=>x.q.w));
+    Report16.add(root.querySelector('#vr-img').parentElement,rec);root.querySelector('#vr-img').onclick=()=>image(title,pct,score,qs.length,wrong.map(x=>x.q.w));
   };
   show();
 }

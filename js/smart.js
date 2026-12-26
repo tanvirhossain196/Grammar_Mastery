@@ -148,7 +148,7 @@ const Smart=(function SmartCore(){
     score+=points
     return {stem:q.stem,yours:q.options[pick]??'Skipped',correct:ok,answer:q.options[q.answer],why:q.why,skipped:pick==null,score:points}
    })
-   const r={...t,smart:true,student:S.S.profile?.name||'Learner',ts:Date.now(),title:t.subject+' · '+t.name,details,max:n,score:+score.toFixed(2),pct:Math.round(score/n*100),seconds:t.mins?Math.min(elapsed(),60*t.mins):elapsed(),correct,skipped,auto}
+   const r={daily:Report16.snapshot(),...t,smart:true,student:S.S.profile?.name||'Learner',ts:Date.now(),title:t.subject+' · '+t.name,details,max:n,score:+score.toFixed(2),pct:Math.round(score/n*100),seconds:t.mins?Math.min(elapsed(),60*t.mins):elapsed(),correct,skipped,auto}
    a.results.unshift(r);delete a.live;save();go('score-'+r.ts)
   }
   function draw(){
@@ -171,7 +171,7 @@ const Smart=(function SmartCore(){
   const r=state().results.find(x=>x.ts==ts)
   if(!r)return dashboard()
   page('Test report',`<section class="card sm-focus"><small>${e(r.student)} · ${date(r.ts)} ${r.auto?'· Time expired':''}</small><h2>${e(r.title)}</h2><h2>${r.score} / ${r.max} marks</h2><p>${r.correct} correct · ${r.max-r.correct-r.skipped} wrong · ${r.skipped} skipped</p><p>Accuracy (attempted) ${Math.round(100*r.correct/(r.max-r.skipped||1))}% · ${time(r.seconds)} · ${r.fee} penalty per error</p><div class="row">${button('retry','New attempt','orange')}${button('print','Print / PDF')}${button('png','↓ PNG')}</div></section><div class="row">${['All','Correct','Wrong','Skipped'].map(n=>button(n,n)).join('')}</div>`+r.details.map((d,i)=>`<article class="card" data-state="${d.correct?'Correct':d.skipped?'Skipped':'Wrong'}"><small>Q${i+1} · ${d.correct?'✓ Correct':d.skipped?'Skipped':'✕ Wrong'}</small><h3>${e(d.stem)}</h3><p>Your answer · ${e(d.yours)}</p><b>Correct · ${e(d.answer)}</b><p>${e(d.why||'No explanation supplied.')}</p></article>`).join(''))
-  act('retry',()=>retry(r));act('print',()=>print());act('png',()=>Portrait.page())
+  act('retry',()=>retry(r));act('print',()=>print());act('png',()=>Report16.save(r))
   for(const n of ['All','Correct','Wrong','Skipped'])act(n,()=>$$('[data-state]').forEach(x=>x.hidden=n!=='All'&&x.dataset.state!==n))
  }
 
